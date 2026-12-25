@@ -88,8 +88,11 @@ fn a_package_embeds_from_its_own_folder() {
         String::from_utf8_lossy(&output.stderr)
     );
     let bytes = std::fs::read(project.join("app.sk8r")).unwrap();
-    let compiled =
-        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    let compiled = skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+        .unwrap()
+        .compile()
+        .unwrap()
+        .0;
     let embedded: Vec<(&str, &[u8])> = compiled
         .code
         .embedded
@@ -177,8 +180,11 @@ fn a_built_program_records_its_packages() {
         String::from_utf8_lossy(&output.stderr)
     );
     let bytes = std::fs::read(project.join("app.sk8r")).unwrap();
-    let compiled =
-        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    let compiled = skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+        .unwrap()
+        .compile()
+        .unwrap()
+        .0;
     assert_eq!(
         compiled.packages,
         [skate_program::CompiledPackage {
@@ -279,8 +285,11 @@ fn only_the_package_files_the_project_reaches_are_built() {
         String::from_utf8_lossy(&output.stderr)
     );
     let bytes = std::fs::read(project.join("app.sk8r")).unwrap();
-    let compiled =
-        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    let compiled = skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+        .unwrap()
+        .compile()
+        .unwrap()
+        .0;
     let own: Vec<&str> = compiled
         .files
         .iter()

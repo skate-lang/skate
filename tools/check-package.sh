@@ -62,7 +62,7 @@ printf "\n[http]\nhosts = ['127.0.0.1']\n" >>app/skate.toml
 skate check ./app
 (cd app && skate test)
 
-# Served as the sites are: from the .sk8r alone, without the source.
+# Served as the sites are: from the .sk8r alone, with no other file of the project.
 skate build ./app -o "$work/app.sk8r"
 rm -r app
 skate-serve "$work/app.sk8r" 2>"$work/log" &

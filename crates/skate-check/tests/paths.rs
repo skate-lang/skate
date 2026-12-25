@@ -561,7 +561,7 @@ fn a_built_program_with_a_path_dependency_checks() {
     );
     let project =
         skate_semantics::Project::from_config(&repository.app().join("skate.toml")).unwrap();
-    let compiled = skate_program::compile(&project).unwrap();
+    let (bundle, compiled) = skate_program::bundle(&project).unwrap();
     assert_eq!(
         compiled.packages,
         [skate_program::CompiledPackage {
@@ -575,7 +575,7 @@ fn a_built_program_with_a_path_dependency_checks() {
     let file = elsewhere.path().join("app.sk8r");
     std::fs::write(
         &file,
-        compiled.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap(),
+        bundle.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap(),
     )
     .unwrap();
     std::fs::remove_dir_all(repository.dir.path().join("shared")).unwrap();

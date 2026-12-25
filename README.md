@@ -232,13 +232,20 @@ do these steps by hand:
    homepage's tests that name the version.
 3. **The changelog.** Add `## X.Y.Z (YYYY-MM-DD)` above `## X.Y`, with
    a line for each fix.
-4. **Commit and tag.** Commit "Release Skate X.Y.Z" on the branch, and
+4. **Built files, from 0.5 on.** A `.sk8r` runs on every patch of its
+   minor version. Build the docs site and `examples/guestbook` with each
+   earlier release of `X.Y` (`tools/toolchain.sh vX.Y.0` prints the
+   folder of its programs), and run `skate check` on each file with this
+   version. Then do the reverse: a server may go back. A patch refuses
+   code that an earlier one accepted only to close a security hole, and
+   its changelog entry says so.
+5. **Commit and tag.** Commit "Release Skate X.Y.Z" on the branch, and
    tag it `vX.Y.Z`. Run `make test` on it.
-5. **`main`.** Move the fixes' lines from `## X.(Y+1) (unreleased)` to
+6. **`main`.** Move the fixes' lines from `## X.(Y+1) (unreleased)` to
    the same `## X.Y.Z` entry, above `## X.Y`. Set
    `homepage/release.toml`'s `version` to `X.Y.Z`, with no `tagged`
    line, and the homepage's tests to match.
-6. **Publish**, as in steps 9, 11, and 12 above, with `vX.Y.Z`. Push the
+7. **Publish**, as in steps 9, 11, and 12 above, with `vX.Y.Z`. Push the
    branch, the tag, and `main` to `origin`. Push `main` and then the tag
    to GitHub, and start the package run on the tag. GitHub runs the tag's
    own `package.yml`, so a patch release gets a change to that file only

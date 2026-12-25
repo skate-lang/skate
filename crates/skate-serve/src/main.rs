@@ -182,7 +182,7 @@ struct Target {
 /// Where the program and its settings come from.
 enum Source {
     /// A `.sk8r`, read: it carries the `skate.toml` it was built with.
-    Built(Box<skate_program::Compiled>),
+    Built(Box<skate_program::Bundle>),
     /// A project's source, with its `skate.toml` here.
     Project(PathBuf),
 }
@@ -253,15 +253,9 @@ fn find(project: &Path) -> Result<Found, String> {
     if project.extension().is_some_and(|e| e == "sk8r") {
         let bytes = std::fs::read(project)
             .map_err(|error| format!("couldn't read {}: {error}", project.display()))?;
-        let compiled =
-            skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
-                .map_err(|error| format!("{}: {error}", project.display()))?;
-        let Some(config) = compiled.config.clone() else {
-            return Err(format!(
-                "{} carries no `skate.toml`: build it again with `skate build`",
-                project.display()
-            ));
-        };
+        let bundle = skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+            .map_err(|error| format!("{}: {error}", project.display()))?;
+        let config = bundle.contents.config.clone();
         let folder = match project.parent() {
             Some(folder) if !folder.as_os_str().is_empty() => folder.to_path_buf(),
             _ => PathBuf::from("."),
@@ -280,7 +274,7 @@ fn find(project: &Path) -> Result<Found, String> {
             read: skate_config::read_text(&config.text),
             shown: format!("the `skate.toml` built into {}", project.display()),
             directory: folder,
-            source: Source::Built(Box::new(compiled)),
+            source: Source::Built(Box::new(bundle)),
             ignored,
             name: short_name(project, true),
         })
@@ -726,17 +720,20 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     // compiled, read first: a save while they compile is a change.
     let mut watching = None;
     let (compiled, program) = match found.source {
-        Source::Built(compiled) => {
+        Source::Built(bundle) => {
             if profile.is_development() {
                 log.line(
                     Level::Info,
                     &format!(
-                        "not watching for changes: {} is a built program, with no source to watch. To reload on each change, serve the project's `skate.toml` instead",
+                        "not watching for changes: {} is a built program, whose files don't change. To reload on each change, serve the project's `skate.toml` instead",
                         project.display()
                     ),
                 );
             }
-            (*compiled, None)
+            match bundle.compile() {
+                Ok((compiled, program)) => (compiled, Some(program)),
+                Err(error) => return startup.load_failed(error, &profile),
+            }
         }
         Source::Project(path) => match Project::from_config(&path) {
             Ok(project) => {

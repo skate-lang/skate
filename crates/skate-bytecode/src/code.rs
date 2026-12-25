@@ -82,14 +82,15 @@ pub struct EmbeddedFile {
     /// SHA-256 of `contents`, worked out when the file was read: checked
     /// again by `skate check` on a built program.
     pub hash: [u8; 32],
-    #[serde(with = "bytes")]
+    #[serde(with = "code_bytes")]
     pub contents: Vec<u8>,
 }
 
 /// A file's contents written and read as bytes, all at once, rather than
 /// as a list of numbers one at a time: the same in a `.sk8r`, and for a
 /// program with hundreds of megabytes embedded, seconds less to load.
-mod bytes {
+/// Public for `skate-program`'s, which holds the same files.
+pub mod code_bytes {
     pub fn serialize<S: serde::Serializer>(bytes: &[u8], to: S) -> Result<S::Ok, S::Error> {
         to.serialize_bytes(bytes)
     }

@@ -306,8 +306,7 @@ pub(crate) enum CodeError {
     Said(String),
 }
 
-/// Compiles the project as the server does (or takes the `.sk8r`'s
-/// program), and checks this Skate can run it and that it has an `app`
+/// Compiles the project as the server does, or a `.sk8r`'s source, and checks this Skate can run it and that it has an `app`
 /// to serve: everything short of computing the top-level constants.
 pub(crate) fn compile(
     source: Source,
@@ -318,7 +317,10 @@ pub(crate) fn compile(
         error => CodeError::Said(format!("the project couldn't be loaded: {error}")),
     };
     let (compiled, program) = match source {
-        Source::Built(compiled) => (*compiled, None),
+        Source::Built(bundle) => {
+            let (compiled, program) = bundle.compile().map_err(failed)?;
+            (compiled, Some(program))
+        }
         Source::Project(path) => {
             let project = Project::from_config(&path).map_err(CodeError::Said)?;
             let (compiled, program) = skate_program::compile_to_run(&project).map_err(failed)?;

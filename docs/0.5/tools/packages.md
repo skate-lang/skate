@@ -88,7 +88,7 @@ skate = '0.5'
   - Its tests are its own. `skate test` runs them in its folder, and never in a dependent's.
   - Its files belong to it, even inside a dependent's source folder ([*Which project a file belongs to*](skate-toml.md#which-project)).
   - `skate check` of a dependent reports the library's errors as well, because they stop the dependent too. It names each file by where it is (`../shared/index.sk8`).
-- **A built program holds its code.** `skate build` compiles the library in, so the `.sk8r` runs without the folder. The `.sk8r` records the library with no hash, and with the permissions that its code needs.
+- **A built program holds its code.** `skate build` puts the library's source in the `.sk8r`, so the program runs without the folder. The `.sk8r` records the library with no hash, and with the permissions that its code needs.
 - **`skate package add @local.shared --path ../shared`** reads the library's `skate.toml`, and shows each permission that its code needs, with the call and line. It asks you to allow them, or takes `--allow`, and then writes the line. `skate package remove` removes the library like any package.
 
 For an example, read [*Sharing code between apps in one repository*](../guides/share-code-between-apps.md).

@@ -248,8 +248,7 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
 }
 
 /// Checks a `.sk8r` as `skate serve` would before running it: written
-/// by this Skate, whole, its bytecode verifying and every native it
-/// calls here. Prints what it is, or what's wrong; returns whether it
+/// for this minor version, whole, and its source compiling here. Prints what it is, or what's wrong; returns whether it
 /// passed. It unpacks as much as the file's header records, as `skate
 /// serve` does, up to the most any `.sk8r` may hold, and refuses a file
 /// that unpacks to more than its header says.
@@ -260,39 +259,40 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
     let checked = std::fs::read(path)
         .map_err(|error| format!("couldn't read {name}: {error}"))
         .and_then(|bytes| {
-            skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+            skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
                 .map_err(|error| format!("{name}: {error}"))
         })
-        .and_then(|compiled| {
-            skate_program::validate(&compiled.code, &skate_std::natives())
-                .map(|()| compiled)
-                .map_err(|error| format!("{name}: {error}"))
-        })
-        .and_then(|compiled| {
+        .and_then(|bundle| {
             // The settings it will run under: read as a server reads them.
-            let Some(config) = &compiled.config else {
-                return Err(format!(
-                    "{name} carries no `skate.toml`: build it again with `skate build`"
-                ));
-            };
-            let read = skate_config::read_text(&config.text);
+            let read = skate_config::read_text(&bundle.contents.config.text);
             if !read.diagnostics.is_empty() {
                 skate_cli::report(&read.diagnostics, &read.files, output);
                 reported = true;
                 return Err(format!("{name}: the `skate.toml` built into it has errors"));
             }
+            let built_by = bundle.built_by.clone();
+            let compiled = match bundle.compile() {
+                Ok((compiled, _)) => compiled,
+                Err(skate_program::LoadError::Diagnostics { diagnostics, files }) => {
+                    skate_cli::report(&diagnostics, &files, output);
+                    reported = true;
+                    return Err(format!("{name}: the program has errors"));
+                }
+                Err(error) => return Err(format!("{name}: {error}")),
+            };
             // Scripts are run by the file's name, from the folder holding it.
             let named = path
                 .file_name()
                 .map_or_else(|| name.to_string(), |n| n.to_string_lossy().into_owned());
-            let inspection = skate_program::inspect::inspect(&compiled, &read.config, &named);
-            Ok((compiled, inspection))
+            let inspection =
+                skate_program::inspect::inspect(&compiled, &built_by, &read.config, &named);
+            let summary = format!("built by Skate {built_by}, {}", compiled.describe());
+            Ok((compiled, inspection, summary))
         });
     match checked {
-        Ok((compiled, inspection)) if output.format == Format::Json => {
+        Ok((compiled, inspection, summary)) if output.format == Format::Json => {
             // The same document as any run, with what the file is beside
             // the (here empty) diagnostics.
-            let summary = compiled.describe();
             let file = name.to_string();
             let skate_toml = compiled.config.as_ref().map_or("", |c| c.text.as_str());
             let program = skate_diagnostics::BuiltProgram {
@@ -308,14 +308,9 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
             );
             true
         }
-        Ok((compiled, inspection)) => {
+        Ok((compiled, inspection, summary)) => {
             if output.format == Format::Human && !output.quiet {
-                // Until the typed verifier: the bytecode's structure is
-                // checked, not the types of the values flowing through it.
-                eprintln!(
-                    "{name}: {}: no problems found (structure only: types aren't checked yet)",
-                    compiled.describe()
-                );
+                eprintln!("{name}: {summary}: no problems found");
                 // What it is and may do, then the settings a server will
                 // run it under, as they were built, to read or keep: the
                 // report is what was asked for, so it's standard output.

@@ -275,14 +275,19 @@ language as currently designed; this file lists what comes after it.
   `.` (fields, object keys, `self` functions such as `routes.match`).
   Otherwise it would undo that rule.
 
-- **Building from the intermediate representation.** `skate build app.sk8intermediate
-  --emit bytecode` would let you experiment with the compiler, and find
-  obscure bugs, by editing what the checker produced. First, the
+- **Building from the intermediate representation.** `skate build
+  app.sk8intermediate --emit listing` would let you experiment with the
+  compiler, and find obscure bugs, by editing what the checker produced. First, the
   intermediate text must be frozen into a format that parses. It also needs
   a second type check for what's read in, because the compiler trusts the
   intermediate representation only when its own checker made it.
 
-- **A typed bytecode verifier.** When Skate loads a `.sk8r`, it would check
+- **Bytecode in a `.sk8r`, for faster starts.** Skate compiles a `.sk8r`'s
+  source each time it starts. The file could also hold the bytecode, which
+  Skate would use only if its version is exactly the one that built the
+  file. Which versions run the file wouldn't change.
+
+- **A typed bytecode verifier.** When Skate loads a program, it would check
   the type of every value that flows through the registers, not only the
   structure, as the JVM's verifier does. It would then refuse, for every
   program, bytecode that the checker's types don't describe. Today only a

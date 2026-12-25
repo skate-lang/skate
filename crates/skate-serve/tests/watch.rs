@@ -949,7 +949,7 @@ fn a_path_dependency_s_embedded_files_are_watched() {
     assert_eq!(project.text(), "two aa,b");
 }
 
-/// A `.sk8r` has no source to watch: under the development profile the
+/// A `.sk8r`'s files don't change, so there's nothing to watch: under the development profile the
 /// server says so, and serves what was built.
 #[test]
 fn a_built_program_is_not_watched() {
@@ -959,8 +959,9 @@ fn a_built_program_is_not_watched() {
     let file = project.file("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&built)
+        skate_program::bundle(&built)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )
@@ -970,7 +971,7 @@ fn a_built_program_is_not_watched() {
     assert_eq!(
         server.lines("not watching "),
         [format!(
-            "not watching for changes: {} is a built program, with no source to watch. To reload on each change, serve the project's `skate.toml` instead",
+            "not watching for changes: {} is a built program, whose files don't change. To reload on each change, serve the project's `skate.toml` instead",
             file.display()
         )]
     );

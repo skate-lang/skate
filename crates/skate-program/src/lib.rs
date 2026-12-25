@@ -5,6 +5,7 @@
 //! [`Loaded::run`] runs functions over the result. `skate serve`, `skate test` and the VM's
 //! tests all go through here.
 
+pub mod bundle;
 pub mod compiled;
 pub mod inspect;
 pub mod json;
@@ -12,9 +13,10 @@ pub mod script;
 pub mod shared;
 pub mod testing;
 
+pub use bundle::{Bundle, ReadError, TooLarge, bundle};
 pub use compiled::{
-    Compiled, CompiledConfig, CompiledPackage, CompiledScript, NoApp, ReadError, ScriptDefault,
-    ScriptParameter, TooLarge,
+    Compiled, CompiledConfig, CompiledPackage, CompiledScript, NoApp, ScriptDefault,
+    ScriptParameter,
 };
 
 use std::path::PathBuf;
@@ -319,18 +321,6 @@ pub fn load_with_options(
     )
 }
 
-/// Checks a project and compiles it, as `skate build` does: what
-/// [`load_compiled`] runs, without the top-level constants (they're
-/// computed where the program runs, under that profile's parameters),
-/// and without its tests, which are checked and left out.
-pub fn compile(project: &Project) -> Result<Compiled, LoadError> {
-    let (mut compiled, _) =
-        compile_with(project, &skate_compile::Options::default(), Tests::LeaveOut)?;
-    skate_bytecode::verify(&compiled.code).map_err(LoadError::Compiler)?;
-    compiled.config = Some(read_config(project)?);
-    Ok(compiled)
-}
-
 /// The project's settings as a built program keeps them: it runs under
 /// the settings it was built with, not whatever file ends up beside it.
 fn read_config(project: &Project) -> Result<CompiledConfig, LoadError> {
@@ -362,7 +352,12 @@ fn compile_with(
     check_scripts(project, &whole)?;
     let roots = whole.roots(tests == Tests::Include);
     let (program, analysis) = analyze_from(whole, &roots)?;
-    compile_checked(project, program, &analysis, options)
+    compile_checked(
+        packages(project, &program, &analysis),
+        program,
+        &analysis,
+        options,
+    )
 }
 
 /// Compiles a project from an analysis already made of it, as
@@ -389,10 +384,20 @@ pub fn compile_analysed(
         .all(|info| info.is_std || reached.contains(&info.id))
     {
         find_errors(&whole, analysis)?;
-        compile_checked(project, whole, analysis, &options)?
+        compile_checked(
+            packages(project, &whole, analysis),
+            whole,
+            analysis,
+            &options,
+        )?
     } else {
         let (program, analysis) = analyze_from(whole, &roots)?;
-        compile_checked(project, program, &analysis, &options)?
+        compile_checked(
+            packages(project, &program, &analysis),
+            program,
+            &analysis,
+            &options,
+        )?
     };
     skate_bytecode::verify(&compiled.code).map_err(LoadError::Compiler)?;
     compiled.config = Some(read_config(project)?);
@@ -421,7 +426,7 @@ fn check_scripts(project: &Project, whole: &Program) -> Result<(), LoadError> {
 
 /// Compiles a program that checked cleanly, its scripts described.
 fn compile_checked(
-    project: &Project,
+    packages: Vec<CompiledPackage>,
     program: Program,
     analysis: &skate_semantics::Analysis,
     options: &skate_compile::Options,
@@ -440,7 +445,7 @@ fn compile_checked(
             files: program.files.clone(),
         });
     }
-    Ok(compiled_from(project, program, analysis, options, scripts))
+    Ok(compiled_from(packages, program, analysis, options, scripts))
 }
 
 /// Checks and compiles what one script needs, from source: its file and
@@ -489,7 +494,7 @@ pub fn compile_script(
         }
     })?;
     Ok(compiled_from(
-        project,
+        packages(project, &program, &analysis),
         program,
         &analysis,
         &skate_compile::Options::default(),
@@ -521,18 +526,8 @@ pub fn compile_file(path: &std::path::Path) -> Result<(Compiled, Program), LoadE
             files: program.files.clone(),
         }
     })?;
-    let project = Project {
-        root: path.parent().map(PathBuf::from).unwrap_or_default(),
-        source_root: path.parent().map(PathBuf::from).unwrap_or_default(),
-        entrypoint: PathBuf::new(),
-        dependencies: Vec::new(),
-        packages: Vec::new(),
-        scripts: Vec::new(),
-        settings: Box::default(),
-        settings_text: None,
-    };
     Ok(compiled_from(
-        &project,
+        Vec::new(),
         program,
         &analysis,
         &skate_compile::Options::default(),
@@ -540,9 +535,53 @@ pub fn compile_file(path: &std::path::Path) -> Result<(Compiled, Program), LoadE
     ))
 }
 
+/// The packages whose files `program` holds: one nothing reaches isn't
+/// part of the program, whatever the lock lists.
+fn packages(
+    project: &Project,
+    program: &Program,
+    analysis: &skate_semantics::Analysis,
+) -> Vec<CompiledPackage> {
+    // A library read in place has nothing in the lock to say what it
+    // needs: its code is read now, as it's compiled in.
+    let inferred = if project.packages.iter().any(|p| p.path.is_some()) {
+        skate_semantics::capabilities::capabilities(program, analysis)
+    } else {
+        Default::default()
+    };
+    project
+        .packages
+        .iter()
+        .filter(|package| {
+            program
+                .infos
+                .iter()
+                .any(|info| info.package.as_ref() == Some(&package.info.name))
+        })
+        .map(|package| CompiledPackage {
+            name: package.info.name.clone(),
+            version: package.info.version.clone(),
+            hash: package.hash.clone(),
+            capabilities: match &package.path {
+                Some(_) => {
+                    let mut found: Vec<String> = inferred
+                        .get(&package.info.name)
+                        .into_iter()
+                        .flatten()
+                        .map(|used| used.capability.to_string())
+                        .collect();
+                    found.sort();
+                    found
+                }
+                None => package.locked_capabilities.clone(),
+            },
+        })
+        .collect()
+}
+
 /// The compiled program, from its checked source.
 fn compiled_from(
-    project: &Project,
+    packages: Vec<CompiledPackage>,
     program: Program,
     analysis: &skate_semantics::Analysis,
     options: &skate_compile::Options,
@@ -550,13 +589,6 @@ fn compiled_from(
 ) -> (Compiled, Program) {
     let code = skate_compile::compile(&program, analysis, options);
     let app = app(&program, analysis);
-    // A library read in place has nothing in the lock to say what it
-    // needs: its code is read now, as it's compiled in.
-    let inferred = if project.packages.iter().any(|p| p.path.is_some()) {
-        skate_semantics::capabilities::capabilities(&program, analysis)
-    } else {
-        Default::default()
-    };
     let compiled = Compiled {
         files: program
             .infos
@@ -566,36 +598,7 @@ fn compiled_from(
         entrypoint: program.entrypoint.map(|id| program.info(id).module.clone()),
         code,
         app,
-        // Only the packages whose files it holds: one nothing reaches
-        // isn't part of the program, whatever the lock lists.
-        packages: project
-            .packages
-            .iter()
-            .filter(|package| {
-                program
-                    .infos
-                    .iter()
-                    .any(|info| info.package.as_ref() == Some(&package.info.name))
-            })
-            .map(|package| CompiledPackage {
-                name: package.info.name.clone(),
-                version: package.info.version.clone(),
-                hash: package.hash.clone(),
-                capabilities: match &package.path {
-                    Some(_) => {
-                        let mut found: Vec<String> = inferred
-                            .get(&package.info.name)
-                            .into_iter()
-                            .flatten()
-                            .map(|used| used.capability.to_string())
-                            .collect();
-                        found.sort();
-                        found
-                    }
-                    None => package.locked_capabilities.clone(),
-                },
-            })
-            .collect(),
+        packages,
         config: None,
         scripts,
     };

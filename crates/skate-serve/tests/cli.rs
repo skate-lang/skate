@@ -1557,8 +1557,9 @@ fn build(dir: &Path) -> std::path::PathBuf {
     let file = dir.join("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&built)
+        skate_program::bundle(&built)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )
@@ -1624,17 +1625,20 @@ fn serves_a_program_built_larger_than_the_default() {
     );
     let config = dir.path().join("skate.toml");
     let built = skate_semantics::Project::from_config(&config).unwrap();
-    let mut compiled = skate_program::compile(&built).unwrap();
+    let (mut bundle, _) = skate_program::bundle(&built).unwrap();
     let contents = vec![0; skate_config::DEFAULT_BUILD_SIZE as usize];
-    compiled.code.embedded.push(skate_bytecode::EmbeddedFile {
-        written: "padding.bin".to_string(),
-        path: "padding.bin".to_string(),
-        package: None,
-        hash: skate_semantics::embed::sha256(&contents),
-        contents,
-    });
+    bundle
+        .contents
+        .embedded
+        .push(skate_program::bundle::BundledEmbed {
+            written: "padding.bin".to_string(),
+            path: "padding.bin".to_string(),
+            package: None,
+            hash: skate_semantics::embed::sha256(&contents),
+            contents,
+        });
     let file = dir.path().join("app.sk8r");
-    let mut bytes = compiled.to_bytes(512 << 20).unwrap();
+    let mut bytes = bundle.to_bytes(512 << 20).unwrap();
     std::fs::write(&file, &bytes).unwrap();
     let server = start(&file);
     assert_eq!(server.get("/large"), (200, "\"/large\"".to_string()));
@@ -1653,7 +1657,7 @@ fn serves_a_program_built_larger_than_the_default() {
     let said = String::from_utf8(output.stderr).unwrap();
     assert!(
         said.ends_with(&format!(
-            " not starting: {}: this compiled program is damaged or incomplete (its header says it unpacks to as much as 4194305KB, more than the 4GB a `.sk8r` may hold); run `skate build` again\n",
+            " not starting: {}: this `.sk8r` is damaged or incomplete (its header says it unpacks to as much as 4194305KB, more than the 4GB a `.sk8r` may hold); run `skate build` again\n",
             file.display()
         )),
         "{said}"

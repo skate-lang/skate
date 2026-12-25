@@ -92,8 +92,9 @@ fn run_compiled(
 
 /// Each program in `corpus/vm/ok`, checked once, gives the result its
 /// `expect.txt` says, written by hand: run from its source, and run
-/// from a compiled file, its bytes written and read back and loaded
-/// with no source at hand, so the file keeps everything a run needs.
+/// from a `.sk8r`, its bytes written, read back, and compiled with
+/// nothing from the project's folder, so the file keeps everything a run
+/// needs.
 /// And the two reachability walks, over the intermediate representation and over
 /// the bytecode, keep the same functions: a `.sk8r`'s listing shows
 /// what the source's intermediate representation shows.
@@ -144,20 +145,31 @@ fn programs_produce_their_results() {
             "{name}: the bytecode and the intermediate representation reach different functions"
         );
 
-        let bytes = compiled.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap();
+        // The file `skate build` writes, compiled again from what it
+        // holds: the same code, to the last instruction and line.
+        let (bundle, built) =
+            skate_program::bundle(&project).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let bytes = bundle.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap();
+        let version = compiled.version();
+        assert_eq!(built.version(), version, "{name}: built another program");
         let from_source = run_compiled(&project, compiled, Some(program));
         assert_eq!(
             from_source.as_deref(),
             Ok(expected),
             "{name}: run from its source"
         );
-        let read = skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+        let read = skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
             .unwrap_or_else(|error| panic!("{name}: {error}"));
-        let from_file = run_compiled(&project, read, None);
+        assert_eq!(read, bundle, "{name}: read back as it was written");
+        let (read, program) = read
+            .compile()
+            .unwrap_or_else(|error| panic!("{name}: compiled from its file: {error}"));
+        assert_eq!(read.version(), version, "{name}: compiled from its file");
+        let from_file = run_compiled(&project, read, Some(program));
         assert_eq!(
             from_file.as_deref(),
             Ok(expected),
-            "{name}: run from a compiled file"
+            "{name}: run from its built file"
         );
     }
 }
@@ -340,7 +352,7 @@ fn write_header(format: u64, version: &str) -> Vec<u8> {
 /// This Skate's header written by hand, recording `size` as the most the
 /// program unpacks to.
 fn write_sized_header(size: u64) -> Vec<u8> {
-    let mut out = write_header(skate_bytecode::FORMAT, env!("CARGO_PKG_VERSION"));
+    let mut out = write_header(skate_program::bundle::FORMAT, env!("CARGO_PKG_VERSION"));
     out.extend_from_slice(&size.to_le_bytes());
     out
 }
@@ -357,10 +369,12 @@ fn repack(bytes: &[u8], change: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
 }
 
 /// The program a few of the tests below write.
-fn compile_collections() -> skate_program::Compiled {
+fn build_collections() -> skate_program::Bundle {
     let config =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok/collections");
-    skate_program::compile(&Project::load_case(&config).unwrap()).unwrap()
+    skate_program::bundle(&Project::load_case(&config).unwrap())
+        .unwrap()
+        .0
 }
 
 /// The ways a file isn't a program this Skate can run, each its own
@@ -371,22 +385,22 @@ fn compile_collections() -> skate_program::Compiled {
 // describes: "tools/build"
 #[test]
 fn a_file_that_isnt_a_program_this_skate_can_run_is_refused() {
-    let bytes = compile_collections()
+    let bytes = build_collections()
         .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
         .unwrap();
-    use skate_program::{Compiled, ReadError};
-    assert!(Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).is_ok());
+    use skate_program::{Bundle, ReadError};
+    assert!(Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).is_ok());
 
     assert_eq!(
-        Compiled::from_bytes(b"#!/bin/sh\n", skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
-        ReadError::NotCompiled
+        Bundle::from_bytes(b"#!/bin/sh\n", skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
+        ReadError::NotBuilt
     );
     let mut other = bytes.clone();
     other[4] ^= 0xff;
-    let refused = Compiled::from_bytes(&other, skate_config::LARGEST_BUILD_SIZE).unwrap_err();
+    let refused = Bundle::from_bytes(&other, skate_config::LARGEST_BUILD_SIZE).unwrap_err();
     assert_eq!(
         refused,
-        ReadError::OtherBuild {
+        ReadError::OtherFormat {
             version: env!("CARGO_PKG_VERSION").to_string()
         }
     );
@@ -395,26 +409,27 @@ fn a_file_that_isnt_a_program_this_skate_can_run_is_refused() {
     assert_eq!(
         refused.to_string(),
         format!(
-            "this was built by another build of Skate {}, whose bytecode this one can't read; run `skate build` again with this one",
+            "this was built by another build of Skate {}, in a form that this one ({}) can't read; run `skate build` again with this one",
+            env!("CARGO_PKG_VERSION"),
             env!("CARGO_PKG_VERSION")
         )
     );
     let short = &bytes[..bytes.len() - 10];
     assert_eq!(
-        Compiled::from_bytes(short, skate_config::LARGEST_BUILD_SIZE)
+        Bundle::from_bytes(short, skate_config::LARGEST_BUILD_SIZE)
             .unwrap_err()
             .to_string(),
-        "this compiled program is damaged or incomplete (the program is cut short); run `skate build` again"
+        "this `.sk8r` is damaged or incomplete (the program is cut short); run `skate build` again"
     );
     let mut longer = bytes.clone();
     longer.push(0);
     assert_eq!(
-        Compiled::from_bytes(&longer, skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
+        Bundle::from_bytes(&longer, skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
         ReadError::Damaged("bytes after the program".to_string())
     );
     // The same, inside the packed program.
     assert_eq!(
-        Compiled::from_bytes(
+        Bundle::from_bytes(
             &repack(&bytes, |program| program.push(0)),
             skate_config::LARGEST_BUILD_SIZE
         )
@@ -425,48 +440,47 @@ fn a_file_that_isnt_a_program_this_skate_can_run_is_refused() {
 
 /// A `.sk8r` is packed with zstd behind a header that isn't, so the
 /// version that wrote one is named before anything is unpacked, even
-/// when what follows the header can't be. Of the same program, the
-/// file is under 40% of the program unpacked (31%: 32.6 KB of
-/// `examples/hello`'s 102 KB on 2026-11-28, which is mostly the standard
-/// library).
+/// when what follows the header can't be. A small program is a small
+/// file: it doesn't hold the standard library.
 // describes: "tools/build"
 #[test]
 fn a_compiled_program_is_packed_behind_a_readable_header() {
-    use skate_program::{Compiled, ReadError};
+    use skate_program::{Bundle, ReadError};
     let config =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/hello/skate.toml");
-    let compiled = skate_program::compile(&Project::from_config(&config).unwrap()).unwrap();
-    let unpacked = postcard::to_allocvec(&compiled).unwrap();
-    let bytes = compiled.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap();
+    let (bundle, compiled) =
+        skate_program::bundle(&Project::from_config(&config).unwrap()).unwrap();
+    let unpacked = postcard::to_allocvec(&bundle.contents).unwrap();
+    let bytes = bundle.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap();
     let (header, packed) = split_header(&bytes);
     assert_eq!(header, write_sized_header(skate_config::DEFAULT_BUILD_SIZE));
     assert_eq!(&packed[..4], [0x28, 0xb5, 0x2f, 0xfd], "a zstd frame");
     assert_eq!(zstd::decode_all(packed).unwrap(), unpacked);
-    assert!(
-        bytes.len() * 10 < unpacked.len() * 4,
-        "{} bytes of {}",
-        bytes.len(),
-        unpacked.len()
-    );
-    let read = Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    // `examples/hello` is a kilobyte or two of source, and none of the
+    // standard library's, which alone is hundreds.
+    assert!(bytes.len() < 4 << 10, "{} bytes", bytes.len());
+    let read = Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    assert_eq!(read, bundle);
+    let (read, _) = read.compile().unwrap();
     assert_eq!(read.describe(), compiled.describe());
     assert_eq!(read.version(), compiled.version());
 
     // A later Skate's file, with its program in a form this one doesn't
     // know: only the header is read.
-    let mut later = write_header(skate_bytecode::FORMAT ^ 1, "0.9.0");
+    let mut later = write_header(skate_program::bundle::FORMAT + 1, "0.9.0");
     later.extend_from_slice(b"\x00\x01 not zstd at all");
-    let refused = Compiled::from_bytes(&later, skate_config::LARGEST_BUILD_SIZE).unwrap_err();
+    let refused = Bundle::from_bytes(&later, skate_config::LARGEST_BUILD_SIZE).unwrap_err();
     assert_eq!(
         refused,
-        ReadError::OtherBuild {
+        ReadError::OtherMinor {
             version: "0.9.0".to_string()
         }
     );
+    let minor = skate_config::read_current_minor();
     assert_eq!(
         refused.to_string(),
         format!(
-            "this was built by Skate 0.9.0, whose bytecode this Skate ({}) can't read; run `skate build` again with this version",
+            "this was built by Skate 0.9.0, and this is Skate {}. A `.sk8r` runs only on the minor version of Skate that built it: serve it with Skate 0.9, or move its project to Skate {minor} and run `skate build` again",
             env!("CARGO_PKG_VERSION")
         )
     );
@@ -479,23 +493,23 @@ fn a_compiled_program_is_packed_behind_a_readable_header() {
 // describes: "tools/build"
 #[test]
 fn an_unpacked_file_is_refused() {
-    use skate_program::{Compiled, ReadError};
-    let unpacked = postcard::to_allocvec(&compile_collections()).unwrap();
+    use skate_program::{Bundle, ReadError};
+    let unpacked = postcard::to_allocvec(&build_collections().contents).unwrap();
     let version = env!("CARGO_PKG_VERSION");
-    let mut old = write_header(skate_bytecode::FORMAT ^ 0x5a5a, version);
+    let mut old = write_header(skate_program::bundle::FORMAT ^ 0x5a5a, version);
     old.extend_from_slice(&unpacked);
     assert_eq!(
-        Compiled::from_bytes(&old, skate_config::LARGEST_BUILD_SIZE)
+        Bundle::from_bytes(&old, skate_config::LARGEST_BUILD_SIZE)
             .unwrap_err()
             .to_string(),
         format!(
-            "this was built by another build of Skate {version}, whose bytecode this one can't read; run `skate build` again with this one"
+            "this was built by another build of Skate {version}, in a form that this one ({version}) can't read; run `skate build` again with this one"
         )
     );
     let mut unpacked_now = write_sized_header(skate_config::DEFAULT_BUILD_SIZE);
     unpacked_now.extend_from_slice(&unpacked);
     assert_eq!(
-        Compiled::from_bytes(&unpacked_now, skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
+        Bundle::from_bytes(&unpacked_now, skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
         ReadError::Damaged("the program after its header isn't packed with zstd".to_string())
     );
 }
@@ -505,14 +519,14 @@ fn an_unpacked_file_is_refused() {
 // describes: "tools/build"
 #[test]
 fn a_damaged_packed_program_is_refused() {
-    use skate_program::{Compiled, ReadError};
-    let bytes = compile_collections()
+    use skate_program::{Bundle, ReadError};
+    let bytes = build_collections()
         .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
         .unwrap();
     let mut checksum = bytes.clone();
     *checksum.last_mut().unwrap() ^= 0x01;
     assert_eq!(
-        Compiled::from_bytes(&checksum, skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
+        Bundle::from_bytes(&checksum, skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
         ReadError::Damaged("the packed program doesn't match its checksum".to_string())
     );
     // Its first block's header: a block type zstd doesn't have.
@@ -522,7 +536,7 @@ fn a_damaged_packed_program_is_refused() {
     let block = header.len() + measure_frame_header(packed);
     garbled[block] |= 0b110;
     assert_eq!(
-        Compiled::from_bytes(&garbled, skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
+        Bundle::from_bytes(&garbled, skate_config::LARGEST_BUILD_SIZE).unwrap_err(),
         ReadError::Damaged("the packed program doesn't unpack".to_string())
     );
 }
@@ -568,7 +582,7 @@ fn pack_zeros(bytes: usize) -> Vec<u8> {
 #[test]
 fn a_program_that_unpacks_past_its_recorded_size_is_refused() {
     use skate_config::{DEFAULT_BUILD_SIZE, LARGEST_BUILD_SIZE};
-    use skate_program::{Compiled, ReadError};
+    use skate_program::{Bundle, ReadError};
     let file = |recorded: u64, bytes: usize| {
         let mut file = write_sized_header(recorded);
         file.extend(pack_zeros(bytes));
@@ -577,20 +591,18 @@ fn a_program_that_unpacks_past_its_recorded_size_is_refused() {
     let over = file(1 << 20, (1 << 20) + 1);
     for allowed in [DEFAULT_BUILD_SIZE, LARGEST_BUILD_SIZE] {
         assert_eq!(
-            Compiled::from_bytes(&over, allowed)
-                .unwrap_err()
-                .to_string(),
-            "this compiled program is damaged or incomplete (it unpacks to more than the 1MB its header records); run `skate build` again"
+            Bundle::from_bytes(&over, allowed).unwrap_err().to_string(),
+            "this `.sk8r` is damaged or incomplete (it unpacks to more than the 1MB its header records); run `skate build` again"
         );
         assert_ne!(
-            Compiled::from_bytes(&file(1 << 20, 1 << 20), allowed).unwrap_err(),
+            Bundle::from_bytes(&file(1 << 20, 1 << 20), allowed).unwrap_err(),
             ReadError::Damaged("it unpacks to more than the 1MB its header records".to_string())
         );
     }
     let over = file(DEFAULT_BUILD_SIZE, DEFAULT_BUILD_SIZE as usize + 1);
     assert!(over.len() < 64 << 10, "{} bytes", over.len());
     assert_eq!(
-        Compiled::from_bytes(&over, LARGEST_BUILD_SIZE).unwrap_err(),
+        Bundle::from_bytes(&over, LARGEST_BUILD_SIZE).unwrap_err(),
         ReadError::Damaged("it unpacks to more than the 256MB its header records".to_string())
     );
 }
@@ -602,16 +614,16 @@ fn a_program_that_unpacks_past_its_recorded_size_is_refused() {
 #[test]
 fn a_header_recording_more_than_the_ceiling_is_refused_by_every_reader() {
     use skate_config::{DEFAULT_BUILD_SIZE, LARGEST_BUILD_SIZE};
-    use skate_program::{Compiled, ReadError};
-    let bytes = compile_collections().to_bytes(LARGEST_BUILD_SIZE).unwrap();
+    use skate_program::{Bundle, ReadError};
+    let bytes = build_collections().to_bytes(LARGEST_BUILD_SIZE).unwrap();
     let (header, packed) = split_header(&bytes);
     assert_eq!(header, write_sized_header(4 << 30));
     let mut claims = write_sized_header((4 << 30) + (1 << 10));
     claims.extend_from_slice(packed);
     for allowed in [DEFAULT_BUILD_SIZE, 1 << 30, LARGEST_BUILD_SIZE] {
-        assert!(Compiled::from_bytes(&bytes, allowed).is_ok());
+        assert!(Bundle::from_bytes(&bytes, allowed).is_ok());
         assert_eq!(
-            Compiled::from_bytes(&claims, allowed).unwrap_err(),
+            Bundle::from_bytes(&claims, allowed).unwrap_err(),
             ReadError::Damaged(
                 "its header says it unpacks to as much as 4194305KB, more than the 4GB a `.sk8r` may hold"
                     .to_string()
@@ -620,7 +632,7 @@ fn a_header_recording_more_than_the_ceiling_is_refused_by_every_reader() {
     }
     // Asked to write more, it writes the most there is.
     assert_eq!(
-        split_header(&compile_collections().to_bytes(u64::MAX).unwrap()).0,
+        split_header(&build_collections().to_bytes(u64::MAX).unwrap()).0,
         write_sized_header(4 << 30)
     );
 }
@@ -635,18 +647,18 @@ fn a_header_recording_more_than_the_ceiling_is_refused_by_every_reader() {
 #[test]
 fn a_program_built_larger_than_the_default_is_read_only_where_trusted() {
     use skate_config::{DEFAULT_BUILD_SIZE, LARGEST_BUILD_SIZE};
-    use skate_program::{Compiled, ReadError};
-    let compiled = pad_past_the_default(compile_collections());
-    let size = postcard::to_allocvec(&compiled).unwrap().len() as u64;
+    use skate_program::{Bundle, ReadError};
+    let bundle = pad_past_the_default(build_collections());
+    let size = postcard::to_allocvec(&bundle.contents).unwrap().len() as u64;
     assert_eq!(size, DEFAULT_BUILD_SIZE + 1);
     let raised = 512 << 20;
-    let bytes = compiled.to_bytes(raised).unwrap();
+    let bytes = bundle.to_bytes(raised).unwrap();
     assert!(bytes.len() < 1 << 20, "{} bytes", bytes.len());
     for allowed in [LARGEST_BUILD_SIZE, raised, size] {
-        let read = Compiled::from_bytes(&bytes, allowed).unwrap();
-        assert_eq!(read.describe(), compiled.describe());
+        let read = Bundle::from_bytes(&bytes, allowed).unwrap();
+        assert!(read == bundle, "read back as it was written");
     }
-    let refused = Compiled::from_bytes(&bytes, DEFAULT_BUILD_SIZE).unwrap_err();
+    let refused = Bundle::from_bytes(&bytes, DEFAULT_BUILD_SIZE).unwrap_err();
     assert_eq!(
         refused,
         ReadError::LargerThanAllowed {
@@ -660,7 +672,7 @@ fn a_program_built_larger_than_the_default_is_read_only_where_trusted() {
     );
     // The default's own build refuses it, by a byte.
     assert_eq!(
-        compiled.to_bytes(DEFAULT_BUILD_SIZE).unwrap_err(),
+        bundle.to_bytes(DEFAULT_BUILD_SIZE).unwrap_err(),
         skate_program::TooLarge {
             bytes: DEFAULT_BUILD_SIZE + 1,
             limit: DEFAULT_BUILD_SIZE
@@ -668,10 +680,10 @@ fn a_program_built_larger_than_the_default_is_read_only_where_trusted() {
     );
 }
 
-/// `compiled` with one more embedded file, of zeros, making it exactly a
+/// `bundle` with one more embedded file, of zeros, making it exactly a
 /// byte more than the default `buildSize` once encoded.
-fn pad_past_the_default(mut compiled: skate_program::Compiled) -> skate_program::Compiled {
-    let file = |contents: Vec<u8>| skate_bytecode::EmbeddedFile {
+fn pad_past_the_default(mut bundle: skate_program::Bundle) -> skate_program::Bundle {
+    let file = |contents: Vec<u8>| skate_program::bundle::BundledEmbed {
         written: "padding.bin".to_string(),
         path: "padding.bin".to_string(),
         package: None,
@@ -681,14 +693,14 @@ fn pad_past_the_default(mut compiled: skate_program::Compiled) -> skate_program:
     let target = skate_config::DEFAULT_BUILD_SIZE as usize + 1;
     // The length's own varint grows with it: measure with a first guess,
     // then correct by the difference.
-    compiled
-        .code
+    bundle
+        .contents
         .embedded
         .push(file(vec![0; target - (1 << 20)]));
-    let measured = postcard::to_allocvec(&compiled).unwrap().len();
+    let measured = postcard::to_allocvec(&bundle.contents).unwrap().len();
     let contents = vec![0; target - (1 << 20) + (target - measured)];
-    *compiled.code.embedded.last_mut().unwrap() = file(contents);
-    compiled
+    *bundle.contents.embedded.last_mut().unwrap() = file(contents);
+    bundle
 }
 
 /// The refusal when a program is larger than its `buildSize`: the size
@@ -739,25 +751,25 @@ fn a_program_over_its_build_size_says_the_size_it_needs() {
 // describes: "tools/build"
 #[test]
 fn a_file_from_before_the_size_was_recorded_is_refused() {
-    use skate_program::{Compiled, ReadError};
-    let bytes = compile_collections()
+    use skate_program::{Bundle, ReadError};
+    let bytes = build_collections()
         .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
         .unwrap();
     let (_, packed) = split_header(&bytes);
     let version = env!("CARGO_PKG_VERSION");
-    let mut old = write_header(skate_bytecode::FORMAT ^ 0x0f0f, version);
+    let mut old = write_header(skate_program::bundle::FORMAT ^ 0x0f0f, version);
     old.extend_from_slice(packed);
-    let refused = Compiled::from_bytes(&old, skate_config::LARGEST_BUILD_SIZE).unwrap_err();
+    let refused = Bundle::from_bytes(&old, skate_config::LARGEST_BUILD_SIZE).unwrap_err();
     assert_eq!(
         refused,
-        ReadError::OtherBuild {
+        ReadError::OtherFormat {
             version: version.to_string()
         }
     );
     assert_eq!(
         refused.to_string(),
         format!(
-            "this was built by another build of Skate {version}, whose bytecode this one can't read; run `skate build` again with this one"
+            "this was built by another build of Skate {version}, in a form that this one ({version}) can't read; run `skate build` again with this one"
         )
     );
 }
@@ -770,7 +782,7 @@ fn a_program_calling_a_missing_native_is_refused() {
     let config =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok/collections");
     let project = Project::load_case(&config).unwrap();
-    let compiled = skate_program::compile(&project).unwrap();
+    let (compiled, _) = skate_program::compile_to_run(&project).unwrap();
     let wanted: Vec<String> = compiled
         .code
         .natives
@@ -845,14 +857,16 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
         "{ emptyLength: 0, oneHash: 'b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41', oneHex: '66697273740a', oneName: 'one.txt', onePath: 'assets/one.txt', rawHash: 'c933d2fe5a3675b959c287c271739ac2db888cc8c0d68c1c5b58ac5b80f5d735', rawHex: 'ff000a', same: true, twoHash: '3baf320cb9f62723f07edb981e6f77803fd3427ac480775f2baa925055fed116', twoHex: '7365636e640a' }"
     );
     let project = Project::from_config(&config).unwrap();
-    let bytes = skate_program::compile(&project)
+    let bytes = skate_program::bundle(&project)
         .unwrap()
+        .0
         .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
         .unwrap();
     std::fs::remove_dir_all(dir.path().join("assets")).unwrap();
 
     let compiled =
-        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+        skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    let (compiled, program) = compiled.compile().unwrap();
     // 6 + 6 + 3 + 0 bytes; `assets/one.txt` is stored once.
     assert!(
         compiled
@@ -871,15 +885,15 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
         program[at] = b'S';
     });
     assert_eq!(
-        skate_program::Compiled::from_bytes(&damaged, skate_config::LARGEST_BUILD_SIZE)
+        skate_program::Bundle::from_bytes(&damaged, skate_config::LARGEST_BUILD_SIZE)
             .unwrap_err()
             .to_string(),
-        "this compiled program is damaged or incomplete (the embedded file `assets/two.txt` doesn't match its hash); run `skate build` again"
+        "this `.sk8r` is damaged or incomplete (the embedded file `assets/two.txt` doesn't match its hash); run `skate build` again"
     );
     let parameters = skate_program::development_parameters(&project).unwrap();
     let loaded = skate_program::load_compiled(
         compiled,
-        None,
+        Some(program),
         skate_std::natives(),
         Limits::default().enable_checks(),
         &parameters,
@@ -891,7 +905,7 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
     let value = running.call(main, Vec::new()).unwrap();
     assert_eq!(running.render(&value), from_source);
 
-    match skate_program::compile(&project) {
+    match skate_program::compile_to_run(&project) {
         Err(skate_program::LoadError::Diagnostics { diagnostics, .. }) => {
             let codes: Vec<&str> = diagnostics.iter().map(|d| d.code.as_str()).collect();
             // One for each call: `assets/one.txt` is named twice.
@@ -922,8 +936,9 @@ fn a_compiled_program_carries_its_settings() {
     )
     .unwrap();
     let project = Project::from_config(&config).unwrap();
-    let bytes = skate_program::compile(&project)
+    let bytes = skate_program::bundle(&project)
         .unwrap()
+        .0
         .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
         .unwrap();
     std::fs::write(
@@ -936,8 +951,8 @@ fn a_compiled_program_carries_its_settings() {
     .unwrap();
 
     let compiled =
-        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
-    assert_eq!(compiled.config.expect("its settings").text, written);
+        skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    assert_eq!(compiled.contents.config.text, written);
 
     let damaged = repack(&bytes, |program| {
         let at = program
@@ -947,9 +962,9 @@ fn a_compiled_program_carries_its_settings() {
         program[at] = b'A';
     });
     assert_eq!(
-        skate_program::Compiled::from_bytes(&damaged, skate_config::LARGEST_BUILD_SIZE)
+        skate_program::Bundle::from_bytes(&damaged, skate_config::LARGEST_BUILD_SIZE)
             .unwrap_err()
             .to_string(),
-        "this compiled program is damaged or incomplete (its `skate.toml` doesn't match its hash); run `skate build` again"
+        "this `.sk8r` is damaged or incomplete (its `skate.toml` doesn't match its hash); run `skate build` again"
     );
 }

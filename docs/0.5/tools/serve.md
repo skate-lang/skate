@@ -42,7 +42,7 @@
 ## Development {#development}
 
 - **`skate serve` uses the `production` profile by default. To get development behaviour, use `--profile development`.** `--dev`, its old spelling, is refused with that fix. SIGHUP and `skate serve reload` reload the program and `skate.toml` under any profile (see [*Reloading*](reloading.md)).
-- **In development mode, the server watches the project and rebuilds on every change.** This happens only under the built-in `development` profile. There's no setting and no flag for it, and production never watches. The server watches in the foreground and with `-d` alike, and says so as it starts (`watching 12 files for changes`). A `.sk8r` has no source to watch, and the server says that instead.
+- **In development mode, the server watches the project and rebuilds on every change.** This happens only under the built-in `development` profile. There's no setting and no flag for it, and production never watches. The server watches in the foreground and with `-d` alike, and says so as it starts (`watching 12 files for changes`). A `.sk8r`'s files don't change, so the server watches nothing, and says that instead.
 - **The server watches:**
   - `skate.toml`;
   - the folders under the source root. A new file is part of the program as soon as something that the entrypoint reaches imports it, so a new import needs no restart. A save to a file that nothing imports rebuilds nothing;

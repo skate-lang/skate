@@ -28,7 +28,7 @@ use clap::Parser;
 use skate_cli::{CommonArgs, Format, Output, exit};
 use skate_log::{Entry, Level, Log, Reference};
 use skate_program::script::{self, Line};
-use skate_program::{Compiled, CompiledScript, LoadError};
+use skate_program::{Bundle, Compiled, CompiledScript, LoadError};
 use skate_semantics::Project;
 use skate_vm::{Limits, Logging, Trap, TrapKind};
 
@@ -457,14 +457,9 @@ fn built(file: &str, name: &str, output: &Output) -> Result<Found, Stop> {
     let path = PathBuf::from(file);
     let bytes = std::fs::read(&path)
         .map_err(|error| Stop::Usage(format!("couldn't read {file}: {error}")))?;
-    let compiled = Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+    let bundle = Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
         .map_err(|error| Stop::Failed(format!("{file}: {error}")))?;
-    let Some(carried) = &compiled.config else {
-        return Err(Stop::Failed(format!(
-            "{file} carries no `skate.toml`: build it again with `skate build`"
-        )));
-    };
-    let read = skate_config::read_text(&carried.text);
+    let read = skate_config::read_text(&bundle.contents.config.text);
     if !read.diagnostics.is_empty() {
         report_check(&read.diagnostics, &read.files, output);
         return Err(Stop::Reported(exit::FAILURE));
@@ -472,23 +467,29 @@ fn built(file: &str, name: &str, output: &Output) -> Result<Found, Stop> {
     if name.contains('/') || name.ends_with(".sk8") {
         return Err(Stop::Usage(format!(
             "give a script in {file} by its name, not by its path: {}",
-            names_in(&compiled)
+            names_in(&bundle)
         )));
     }
+    if !bundle.contents.scripts.iter().any(|(own, _)| own == name) {
+        return Err(Stop::Usage(format!(
+            "{file} has no script `{name}`: {}",
+            names_in(&bundle)
+        )));
+    }
+    let (compiled, program) = bundle
+        .compile()
+        .map_err(|error| compile_failed(error, output))?;
     let Some(script) = compiled
         .scripts
         .iter()
         .find(|s| s.name.as_deref() == Some(name))
         .cloned()
     else {
-        return Err(Stop::Usage(format!(
-            "{file} has no script `{name}`: {}",
-            names_in(&compiled)
-        )));
+        return Err(Stop::Failed(format!("{file} has no script `{name}`")));
     };
     Ok(Found {
         compiled,
-        program: None,
+        program: Some(program),
         script,
         invoked: format!("{file} {name}"),
         config: read.config,
@@ -502,11 +503,12 @@ fn built(file: &str, name: &str, output: &Output) -> Result<Found, Stop> {
 }
 
 /// The scripts a `.sk8r` holds, for a refusal.
-fn names_in(compiled: &Compiled) -> String {
-    let names: Vec<String> = compiled
+fn names_in(bundle: &Bundle) -> String {
+    let names: Vec<String> = bundle
+        .contents
         .scripts
         .iter()
-        .filter_map(|s| s.name.as_ref().map(|n| format!("`{n}`")))
+        .map(|(name, _)| format!("`{name}`"))
         .collect();
     if names.is_empty() {
         "it holds none, since its `skate.toml` declares none under `[scripts]`".to_string()

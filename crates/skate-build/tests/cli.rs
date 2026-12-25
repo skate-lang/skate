@@ -1,5 +1,5 @@
 //! `skate build` as a program: what it writes and where, the level rule
-//! (forward, or sideways between bytecode's two forms, never back), and
+//! (from a project, or from a `.sk8r`, which holds the source), and
 //! each refusal's fix. That a `.sk8r` runs the same as its source is
 //! `skate-program`'s `programs_produce_their_results`;
 //! serving one is `skate-serve`'s
@@ -216,8 +216,8 @@ fn only_suggests_the_name_with_its_file() {
     );
 }
 
-/// Sideways: a `.sk8r`'s listing is the listing its source gives, so
-/// the file lost nothing a listing shows.
+/// A `.sk8r`'s listing is the listing its project gives, so the file lost
+/// nothing a listing shows.
 #[test]
 fn a_compiled_file_lists_as_its_source_does() {
     let (_dir, app) = project("semantic/ok/app");
@@ -235,19 +235,23 @@ fn a_compiled_file_lists_as_its_source_does() {
     assert!(app.join("app.sk8listing").is_file());
 }
 
-/// Never back: a `.sk8r` has no types left to make the intermediate
-/// form from, and is already bytecode.
+/// A `.sk8r` holds the source, so its intermediate representation is the
+/// one its project gives, with the project's folder gone. Building one
+/// from one makes nothing new, so it's refused.
+// describes: "tools/build"
 #[test]
-fn bytecode_does_not_build_backwards() {
+fn a_built_file_gives_the_intermediate_form_of_its_source() {
     let (_dir, app) = project("semantic/ok/app");
+    let from_source = build(&app, &["--emit", "intermediate", "-o", "-"]);
     assert!(build(&app, &[]).status.success());
+    std::fs::remove_dir_all(app.join("src")).unwrap();
+    let from_file = build(&app, &["app.sk8r", "--emit", "intermediate", "-o", "-"]);
+    assert!(from_file.status.success(), "{}", stderr(&from_file));
+    assert!(stdout(&from_file).contains("fn index.respond("));
+    assert_eq!(stdout(&from_file), stdout(&from_source));
     assert_eq!(
         refused(&app, &["app.sk8r"]),
-        "error: `app.sk8r` is already bytecode: to read it, run `skate build app.sk8r --emit listing`\n"
-    );
-    assert!(
-        refused(&app, &["app.sk8r", "--emit", "intermediate"])
-            .contains("run `skate build --emit intermediate` in the project it was built from")
+        "error: `app.sk8r` is already built: to read its bytecode, run `skate build app.sk8r --emit listing`\n"
     );
 }
 
@@ -261,10 +265,12 @@ fn emit_corrects_other_names() {
         "error: the intermediate representation is `--emit intermediate`: run `skate build --emit intermediate`\n"
     );
     assert!(refused(&app, &["--emit", "assembly"]).contains("run `skate build --emit listing`"));
+    // The default's name until 0.5, when a `.sk8r` held bytecode.
+    assert!(refused(&app, &["--emit", "bytecode"]).contains("the form is `--emit bundle`"));
     assert!(refused(&app, &["--emit", "native"]).contains("native binaries come later"));
     assert!(
         refused(&app, &["--emit", "pdf"])
-            .contains("`--emit` takes `bytecode`, `listing`, or `intermediate`, not `pdf`")
+            .contains("`--emit` takes `bundle`, `listing`, or `intermediate`, not `pdf`")
     );
     assert!(refused(&app, &["src/index.sk8"]).contains("builds a project, not one file"));
 }
@@ -426,8 +432,11 @@ test('doubles', () => assertEqual(double(2), expected));
     }
     assert!(build(&app, &[]).status.success());
     let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
-    let compiled =
-        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    let compiled = skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+        .unwrap()
+        .compile()
+        .unwrap()
+        .0;
     assert!(
         compiled
             .files
@@ -586,8 +595,11 @@ fn only_the_files_the_entrypoint_reaches_are_built() {
     let output = build(&app, &[]);
     assert!(output.status.success(), "{}", stderr(&output));
     let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
-    let compiled =
-        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
+    let compiled = skate_program::Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+        .unwrap()
+        .compile()
+        .unwrap()
+        .0;
     let own: Vec<&str> = compiled
         .files
         .iter()

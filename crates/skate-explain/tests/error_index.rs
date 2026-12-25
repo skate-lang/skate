@@ -877,6 +877,38 @@ fn init_codes(example: &str) -> Vec<String> {
     codes
 }
 
+/// The diagnostic codes a program gives when it's compiled from a `.sk8r`
+/// that another patch of this Skate built.
+fn built_codes(example: &str) -> Vec<String> {
+    use skate_program::bundle::{Bundle, BundledFile, Contents};
+    let minor = skate_config::read_current_minor();
+    let bundle = Bundle {
+        built_by: format!("{minor}.999"),
+        contents: Contents {
+            config: skate_program::CompiledConfig::new(format!("[project]\nskate = '{minor}'\n")),
+            dependencies: Vec::new(),
+            packages: Vec::new(),
+            files: vec![BundledFile {
+                package: None,
+                module: "index".to_string(),
+                name: "src/index.sk8".to_string(),
+                text: format!("{example}\n"),
+            }],
+            entrypoint: Some(0),
+            scripts: Vec::new(),
+            embedded: Vec::new(),
+            messages: Vec::new(),
+        },
+    };
+    match bundle.compile() {
+        Ok(_) => Vec::new(),
+        Err(skate_program::LoadError::Diagnostics { diagnostics, .. }) => {
+            diagnostics.into_iter().map(|d| d.code).collect()
+        }
+        Err(error) => panic!("{error}"),
+    }
+}
+
 /// Each entry is independent -- its own `Program`, its own analysis --
 /// so they are checked in parallel. Serially this was the slowest test
 /// in the workspace by a factor of two, because every one of the 248
@@ -924,6 +956,8 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Found by `skate serve` and `skate build`, which serve the
         // entrypoint's `app`.
         let served = *code == "E0727";
+        // Found as a `.sk8r` from another patch of Skate is compiled.
+        let built = *code == "E0786";
         // Found as the program loads, by a check of the standard
         // library's that can only run then: `finish`'s, and `addFiles`'
         // of the files it's given.
@@ -947,6 +981,8 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
                 init_codes(example)
             } else if scripts {
                 script_codes(example)
+            } else if built {
+                built_codes(example)
             } else if served {
                 served_codes(example)
             } else if refused {

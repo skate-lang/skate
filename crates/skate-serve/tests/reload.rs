@@ -1010,6 +1010,35 @@ fn a_compiled_file_is_read_again() {
     );
 }
 
+/// A `.sk8r` that this Skate can't compile, built by another patch of it,
+/// changes nothing: the version before keeps serving, and the log names
+/// the Skate that can run the file.
+// describes: "tools/build"
+#[test]
+fn a_built_file_this_skate_can_not_compile_keeps_the_old_one() {
+    let project = Project::new("", &make_answering_app("one"));
+    let _cleanup = Cleanup::of(project.path());
+    let built = build(&project);
+    let server = project.foreground_of(&built, &[]);
+    let read = |bytes: &[u8]| {
+        skate_program::Bundle::from_bytes(bytes, skate_config::LARGEST_BUILD_SIZE).unwrap()
+    };
+    let mut bundle = read(&std::fs::read(&built).unwrap());
+    bundle.built_by = format!("{}.999", skate_config::read_current_minor());
+    bundle.contents.files[0]
+        .text
+        .push_str("constant count: integer = 'three';\n");
+    let bytes = bundle.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap();
+    std::fs::write(&built, bytes).unwrap();
+    signal("HUP", server.pid());
+    server.wait_for("reload failed, so version 1 keeps serving");
+    // Inside the diagnostic, so not at the start of its line.
+    let fix = format!("help: run it with Skate {} for now", bundle.built_by);
+    wait_until("the fix", || server.log().contains(&fix));
+    assert_eq!(project.get("/"), (200, "one".into()));
+    server.stop();
+}
+
 /// Builds the project into `app.sk8r` beside its `skate.toml`, as
 /// `skate build` does.
 fn build(project: &Project) -> PathBuf {
@@ -1017,8 +1046,9 @@ fn build(project: &Project) -> PathBuf {
     let file = project.file("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&built)
+        skate_program::bundle(&built)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )

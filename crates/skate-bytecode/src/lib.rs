@@ -8,6 +8,7 @@ mod op;
 mod reach;
 mod verify;
 
+pub use code::code_bytes;
 pub use code::{
     Code, Constant, DecimalBits, Dispatch, EmbeddedFile, Function, Global, HookTable, KnownErrors,
     Layout, Location, Native, Origin, Signature, TypeDesc,
@@ -19,5 +20,3 @@ pub use op::{
 };
 pub use reach::reachable;
 pub use verify::{VerifyError, verify};
-
-include!(concat!(env!("OUT_DIR"), "/format.rs"));

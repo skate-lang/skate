@@ -1,13 +1,12 @@
-//! The `skate build` program: compiles a project to a bytecode file
-//! (`.sk8r`), the file `skate serve` runs without the source, or writes
-//! what a stage of the compiler produces, as text, for reading.
+//! The `skate build` program: checks a project and writes it as one file
+//! (`.sk8r`), its source, embedded files, and settings, which `skate
+//! serve` compiles and runs with no project folder. Or it writes what a
+//! stage of the compiler produces, as text, for reading.
 //!
 //! Every form is written to a file, beside `skate.toml` and named after
 //! the project's directory unless `-o` names another; `-o -` writes to
-//! standard output, to pipe or page a text form. Building goes forward
-//! through the pipeline (source, the intermediate representation, bytecode), or
-//! sideways between bytecode's two forms (a `.sk8r` to its listing),
-//! never back: what a later stage drops can't be recovered from it.
+//! standard output, to pipe or page a text form. The text forms are made
+//! from a project or from a `.sk8r`, which holds the same source.
 
 use std::collections::HashSet;
 use std::io::{IsTerminal, Write};
@@ -16,19 +15,19 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use skate_cli::{CommonArgs, Format, Output, exit};
-use skate_program::{Compiled, LoadError};
+use skate_program::{Bundle, Compiled, LoadError};
 use skate_semantics::Project;
 
-/// Build a project: a bytecode file to serve, or its listing or
-/// intermediate representation to read
+/// Build a project: one file to serve, or its listing or intermediate
+/// representation to read
 ///
-/// By default, compiles the project the current directory belongs to,
-/// and writes `<project>.sk8r` beside its `skate.toml`. `skate serve
-/// <project>.sk8r` runs that file without the source, under the
-/// `skate.toml` built into it. `--emit` chooses what to write instead:
-/// `listing`, the bytecode as text, one instruction per line; or
-/// `intermediate`, the typed program that the checker gives to the
-/// compiler. Given a `.sk8r`, writes its listing.
+/// By default, checks the project the current directory belongs to, and
+/// writes `<project>.sk8r` beside its `skate.toml`: its source, embedded
+/// files, and settings in one file. `skate serve <project>.sk8r` compiles
+/// and runs that file, with no other file of the project. `--emit`
+/// chooses what to write instead: `listing`, the bytecode as text, one
+/// instruction per line; or `intermediate`, the typed program that the
+/// checker gives to the compiler. Both also work on a `.sk8r`.
 #[derive(Parser)]
 #[command(
     name = "skate build",
@@ -37,14 +36,14 @@ use skate_semantics::Project;
     disable_help_flag = true
 )]
 struct Args {
-    /// The project (its directory or `skate.toml`), or a `.sk8r` to list,
+    /// The project (its directory or `skate.toml`), or a `.sk8r` to read,
     /// written as a path (`./guestbook`, not `guestbook`)
     #[arg(default_value = ".")]
     input: PathBuf,
 
-    /// What to write: `bytecode` (a `.sk8r`), `listing` (`.sk8listing`),
+    /// What to write: `bundle` (a `.sk8r`), `listing` (`.sk8listing`),
     /// or `intermediate` (`.sk8intermediate`)
-    #[arg(long, value_name = "WHAT", default_value = "bytecode")]
+    #[arg(long, value_name = "WHAT", default_value = "bundle")]
     emit: String,
 
     /// Where to write it, instead of `<project>.<extension>` beside
@@ -65,7 +64,7 @@ struct Args {
 /// What `--emit` asks for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Emit {
-    Bytecode,
+    Bundle,
     Listing,
     Intermediate,
 }
@@ -73,7 +72,7 @@ enum Emit {
 impl Emit {
     fn extension(self) -> &'static str {
         match self {
-            Emit::Bytecode => "sk8r",
+            Emit::Bundle => "sk8r",
             Emit::Listing => "sk8listing",
             Emit::Intermediate => "sk8intermediate",
         }
@@ -109,7 +108,7 @@ fn main() -> ExitCode {
 fn run(args: &Args, output: &Output) -> Result<(), Stop> {
     let emit = emit(&args.emit)?;
     if let Some(name) = &args.only
-        && emit == Emit::Bytecode
+        && emit == Emit::Bundle
     {
         return Err(Stop::Usage(format!(
             "`--only` writes one function of a listing or of the intermediate representation, and a `.sk8r` must hold the whole program to run. To read one function, run `skate build --emit listing --only {name}`"
@@ -121,7 +120,7 @@ fn run(args: &Args, output: &Output) -> Result<(), Stop> {
     }
     let extension = input.extension().and_then(|e| e.to_str());
     let (text_or_bytes, default) = match extension {
-        Some("sk8r") => from_bytecode(input, emit, args.only.as_deref())?,
+        Some("sk8r") => from_bundle(input, emit, args.only.as_deref(), output)?,
         Some("sk8") => {
             return Err(Stop::Usage(format!(
                 "`skate build` builds a project, not one file: run `skate build` in the directory with the project's `skate.toml` (`{}` is built as part of it)",
@@ -130,7 +129,7 @@ fn run(args: &Args, output: &Output) -> Result<(), Stop> {
         }
         Some("sk8listing" | "sk8intermediate") => {
             return Err(Stop::Usage(format!(
-                "`skate build` reads a project or a `.sk8r`; building from a `.{}` comes later. Build the project it came from instead",
+                "`skate build` reads a project or a `.sk8r`; it can't build from a `.{}`. Build the project it came from instead",
                 extension.unwrap_or_default()
             )));
         }
@@ -143,7 +142,10 @@ fn run(args: &Args, output: &Output) -> Result<(), Stop> {
 /// Reads `--emit`, correcting the names people reach for.
 fn emit(what: &str) -> Result<Emit, Stop> {
     match what {
-        "bytecode" => Ok(Emit::Bytecode),
+        "bundle" => Ok(Emit::Bundle),
+        "bytecode" => Err(Stop::Usage(
+            "a `.sk8r` holds the program's source, not bytecode, so the form is `--emit bundle`, the default: run `skate build`. To read the bytecode as text, run `skate build --emit listing`".to_string(),
+        )),
         "listing" => Ok(Emit::Listing),
         "intermediate" => Ok(Emit::Intermediate),
         "ir" => Err(Stop::Usage(
@@ -153,15 +155,15 @@ fn emit(what: &str) -> Result<Emit, Stop> {
             "the bytecode as text is `--emit listing`, not `{what}`: run `skate build --emit listing`"
         ))),
         "native" => Err(Stop::Usage(
-            "native binaries come later: for now `skate build` makes bytecode, which `skate serve` runs".to_string(),
+            "native binaries come later: for now `skate build` makes a `.sk8r`, which `skate serve` runs".to_string(),
         )),
         _ => Err(Stop::Usage(format!(
-            "`--emit` takes `bytecode`, `listing`, or `intermediate`, not `{what}`"
+            "`--emit` takes `bundle`, `listing`, or `intermediate`, not `{what}`"
         ))),
     }
 }
 
-/// Builds from a project's source: forward to any form.
+/// Builds from a project: any form.
 fn from_source(
     input: &Path,
     emit: Emit,
@@ -194,7 +196,7 @@ fn from_source(
     }
     // A library is used from its source, so a `.sk8r` of one has no
     // use: there's no `app` in it to serve.
-    if emit == Emit::Bytecode
+    if emit == Emit::Bundle
         && let Some(package) = &read.config.package
     {
         return Err(Stop::Failed(format!(
@@ -218,28 +220,11 @@ fn from_source(
         Emit::Intermediate => {
             let (_, analysis) =
                 skate_program::analyze(&project, skate_program::Tests::LeaveOut).map_err(failed)?;
-            let module = &analysis.module;
-            if let Some(name) = only {
-                let symbols = (0..module.functions.len() as u32)
-                    .map(|i| module.symbol(skate_semantics::ir::FunctionId(i)));
-                found(name, symbols)?;
-            }
-            let reached = skate_semantics::reach::reachable(module);
-            let reached: HashSet<&str> = module
-                .symbols
-                .iter()
-                .zip(reached)
-                .filter_map(|(symbol, reached)| reached.then_some(symbol.as_str()))
-                .collect();
-            skate_semantics::ir::pretty_where(module, &analysis.types, &|_, symbol| match only {
-                Some(name) => is_named(symbol, name),
-                None => reached.contains(symbol),
-            })
-            .into_bytes()
+            intermediate(&analysis, only)?.into_bytes()
         }
-        Emit::Bytecode | Emit::Listing => {
-            let compiled = skate_program::compile(&project).map_err(failed)?;
-            if emit == Emit::Bytecode {
+        Emit::Bundle | Emit::Listing => {
+            let (bundle, compiled) = skate_program::bundle(&project).map_err(failed)?;
+            if emit == Emit::Bundle {
                 // A `.sk8r` is for `skate serve`, which serves its `app`:
                 // one without would be refused where it's deployed.
                 if let Err(nothing) = &compiled.app {
@@ -250,7 +235,7 @@ fn from_source(
                     }
                     return Err(Stop::Reported);
                 }
-                compiled
+                bundle
                     .to_bytes(read.config.project.build_size)
                     .map_err(|error| Stop::Failed(error.to_string()))?
             } else {
@@ -261,28 +246,64 @@ fn from_source(
     Ok((built, default))
 }
 
-/// Builds from a `.sk8r`: sideways to its listing, and nothing else.
-fn from_bytecode(input: &Path, emit: Emit, only: Option<&str>) -> Result<(Vec<u8>, PathBuf), Stop> {
+/// Builds a text form from a `.sk8r`, which holds the program's source.
+fn from_bundle(
+    input: &Path,
+    emit: Emit,
+    only: Option<&str>,
+    output: &Output,
+) -> Result<(Vec<u8>, PathBuf), Stop> {
     let name = input.display();
-    match emit {
-        Emit::Bytecode => {
-            return Err(Stop::Usage(format!(
-                "`{name}` is already bytecode: to read it, run `skate build {name} --emit listing`"
-            )));
-        }
-        Emit::Intermediate => {
-            return Err(Stop::Usage(format!(
-                "the intermediate representation is made from source, and `{name}` is bytecode, which no longer has the types it needs: run `skate build --emit intermediate` in the project it was built from"
-            )));
-        }
-        Emit::Listing => {}
+    if emit == Emit::Bundle {
+        return Err(Stop::Usage(format!(
+            "`{name}` is already built: to read its bytecode, run `skate build {name} --emit listing`"
+        )));
     }
     let bytes = std::fs::read(input)
         .map_err(|error| Stop::Failed(format!("couldn't read {name}: {error}")))?;
-    let compiled = Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+    let bundle = Bundle::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
         .map_err(|error| Stop::Failed(format!("{name}: {error}")))?;
-    let text = listing(&compiled, only)?;
+    let failed = |error: LoadError| match error {
+        LoadError::Diagnostics { diagnostics, files } => {
+            skate_cli::report(&diagnostics, &files, output);
+            Stop::Reported
+        }
+        error => Stop::Failed(format!("{name}: {error}")),
+    };
+    let text = if emit == Emit::Intermediate {
+        let (_, analysis) = bundle.analyze().map_err(failed)?;
+        intermediate(&analysis, only)?
+    } else {
+        let (compiled, _) = bundle.compile().map_err(failed)?;
+        listing(&compiled, only)?
+    };
     Ok((text.into_bytes(), input.with_extension(emit.extension())))
+}
+
+/// The intermediate representation as text: the functions the program can
+/// reach, or the one `--only` names.
+fn intermediate(analysis: &skate_semantics::Analysis, only: Option<&str>) -> Result<String, Stop> {
+    let module = &analysis.module;
+    if let Some(name) = only {
+        let symbols = (0..module.functions.len() as u32)
+            .map(|i| module.symbol(skate_semantics::ir::FunctionId(i)));
+        found(name, symbols)?;
+    }
+    let reached = skate_semantics::reach::reachable(module);
+    let reached: HashSet<&str> = module
+        .symbols
+        .iter()
+        .zip(reached)
+        .filter_map(|(symbol, reached)| reached.then_some(symbol.as_str()))
+        .collect();
+    Ok(skate_semantics::ir::pretty_where(
+        module,
+        &analysis.types,
+        &|_, symbol| match only {
+            Some(name) => is_named(symbol, name),
+            None => reached.contains(symbol),
+        },
+    ))
 }
 
 /// The bytecode as text, headed by what the program is: the functions it
@@ -293,7 +314,11 @@ fn listing(compiled: &Compiled, only: Option<&str>) -> Result<String, Stop> {
         found(name, code.functions.iter().map(|f| f.symbol.as_str()))?;
         let body =
             skate_bytecode::disassemble_where(code, &|function| is_named(&function.symbol, name));
-        return Ok(format!("; {}\n\n{body}", compiled.describe()));
+        return Ok(format!(
+            "; bytecode from Skate {}, {}\n\n{body}",
+            env!("CARGO_PKG_VERSION"),
+            compiled.describe()
+        ));
     }
     let reached: HashSet<&str> = code
         .functions
@@ -305,7 +330,8 @@ fn listing(compiled: &Compiled, only: Option<&str>) -> Result<String, Stop> {
         reached.contains(function.symbol.as_str())
     });
     Ok(format!(
-        "; {}\n; the {} functions it can reach, of {}; `--only <name>` shows any one\n\n{body}",
+        "; bytecode from Skate {}, {}\n; the {} functions it can reach, of {}; `--only <name>` shows any one\n\n{body}",
+        env!("CARGO_PKG_VERSION"),
         compiled.describe(),
         reached.len(),
         code.functions.len()
@@ -379,7 +405,7 @@ fn beside_project(root: &Path, emit: Emit) -> Result<PathBuf, Stop> {
 fn write(path: &Path, emit: Emit, built: &[u8], output: &Output) -> Result<(), Stop> {
     if path == Path::new("-") {
         let mut stdout = std::io::stdout();
-        if emit == Emit::Bytecode && stdout.is_terminal() {
+        if emit == Emit::Bundle && stdout.is_terminal() {
             return Err(Stop::Usage(
                 "a `.sk8r` is binary and would garble the terminal: redirect it (`skate build -o - > app.sk8r`) or name a file (`-o app.sk8r`)".to_string(),
             ));
@@ -392,7 +418,7 @@ fn write(path: &Path, emit: Emit, built: &[u8], output: &Output) -> Result<(), S
         .map_err(|error| Stop::Failed(format!("couldn't write {}: {error}", path.display())))?;
     if output.format == Format::Human && !output.quiet {
         let hint = match emit {
-            Emit::Bytecode => format!(
+            Emit::Bundle => format!(
                 ": serve it with `skate serve {0}`; `skate check {0}` says what it may open and reach",
                 path.display()
             ),

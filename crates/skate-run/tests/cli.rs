@@ -558,11 +558,11 @@ fn a_built_program_runs_its_scripts_by_name() {
     let output = run(dir.path(), &["record", "from source"]);
     assert_eq!(stdout(&output), "1 notes\n", "{}", stderr(&output));
     let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
-    let compiled = skate_program::compile(&project).unwrap();
+    let (bundle, compiled) = skate_program::bundle(&project).unwrap();
     assert_eq!(compiled.scripts.len(), 1);
     std::fs::write(
         dir.path().join("app.sk8r"),
-        compiled.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap(),
+        bundle.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap(),
     )
     .unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
@@ -606,17 +606,20 @@ fn a_built_program_larger_than_the_default_runs() {
     );
     std::fs::write(&config, text).unwrap();
     let project = skate_semantics::Project::from_config(&config).unwrap();
-    let mut compiled = skate_program::compile(&project).unwrap();
+    let (mut bundle, _) = skate_program::bundle(&project).unwrap();
     let contents = vec![0; skate_config::DEFAULT_BUILD_SIZE as usize];
-    compiled.code.embedded.push(skate_bytecode::EmbeddedFile {
-        written: "padding.bin".to_string(),
-        path: "padding.bin".to_string(),
-        package: None,
-        hash: skate_semantics::embed::sha256(&contents),
-        contents,
-    });
+    bundle
+        .contents
+        .embedded
+        .push(skate_program::bundle::BundledEmbed {
+            written: "padding.bin".to_string(),
+            path: "padding.bin".to_string(),
+            package: None,
+            hash: skate_semantics::embed::sha256(&contents),
+            contents,
+        });
     let built = dir.path().join("app.sk8r");
-    let mut bytes = compiled.to_bytes(512 << 20).unwrap();
+    let mut bytes = bundle.to_bytes(512 << 20).unwrap();
     std::fs::write(&built, &bytes).unwrap();
     let output = run(dir.path(), &[built.to_str().unwrap(), "hello"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
@@ -632,7 +635,7 @@ fn a_built_program_larger_than_the_default_runs() {
     assert_eq!(
         stderr(&output),
         format!(
-            "error: {}: this compiled program is damaged or incomplete (its header says it unpacks to as much as 4194305KB, more than the 4GB a `.sk8r` may hold); run `skate build` again\n",
+            "error: {}: this `.sk8r` is damaged or incomplete (its header says it unpacks to as much as 4194305KB, more than the 4GB a `.sk8r` may hold); run `skate build` again\n",
             built.display()
         )
     );
@@ -683,12 +686,12 @@ fn a_built_program_runs_without_its_path_dependency() {
     assert_eq!(stdout(&output), "3 bytes\n", "{}", stderr(&output));
 
     let project = skate_semantics::Project::from_config(&app.join("skate.toml")).unwrap();
-    let compiled = skate_program::compile(&project).unwrap();
+    let (bundle, _) = skate_program::bundle(&project).unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
     let built = elsewhere.path().join("app.sk8r");
     std::fs::write(
         &built,
-        compiled.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap(),
+        bundle.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap(),
     )
     .unwrap();
     std::fs::remove_dir_all(dir.path().join("shared")).unwrap();

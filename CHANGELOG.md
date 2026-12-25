@@ -22,6 +22,17 @@ file says what the command can't do for you.
   others are: `log.minimum_level` is now `log.minimumLevel`, and
   `server.shutdown_timeout` is now `server.shutdownTimeout`. The old
   names are refused (E0701), and `skate check --write` renames them.
+- **A `.sk8r` holds the program's source, and runs on any patch of the
+  Skate that built it**, such as a file from 0.5.0 on 0.5.1. Skate
+  compiles it when it starts, with its own standard library, so a patch
+  release's fixes reach the program with no new build.
+  - Build each `.sk8r` again: this version refuses one from 0.4.
+  - Anyone who has the file can read the source.
+  - A start takes longer: about 70 ms for a small program, where it took
+    4 ms, and about half a second for 20,000 lines.
+  - `--emit bytecode` is now `--emit bundle`, and is still the default.
+  - `skate check app.sk8r --format json`: `summary` begins `built by
+    Skate`, not `bytecode from Skate`.
 - **The documentation JSON calls a union's member `member`**, not
   `alternative`, and its `schemaVersion` is 3.
 - **The documentation page *What a program may reach*** moved from

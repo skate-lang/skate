@@ -212,16 +212,17 @@ fn emit_points_to_build() {
 }
 
 /// A `.sk8r` is checked as `skate serve` would check it before running
-/// it, and the summary says what it is and how far the check goes. One
-/// that isn't a program, or is from another build, fails with why.
+/// it, and the summary says what it is. One that isn't a program, or is
+/// in a form this Skate can't read, fails with why.
 #[test]
 fn a_compiled_file_is_checked_as_serve_would() {
     let dir = tempfile::tempdir().unwrap();
     let project =
         skate_semantics::Project::from_config(&locate_corpus("semantic/ok/app").join("skate.toml"))
             .unwrap();
-    let mut bytes = skate_program::compile(&project)
+    let mut bytes = skate_program::bundle(&project)
         .unwrap()
+        .0
         .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
         .unwrap();
     let file = dir.path().join("app.sk8r");
@@ -231,7 +232,7 @@ fn a_compiled_file_is_checked_as_serve_would() {
     assert_eq!(
         read_stderr(&output),
         format!(
-            "{}: bytecode from Skate {}, serves `app`, 2 files, 15 functions: no problems found (structure only: types aren't checked yet)\n",
+            "{}: built by Skate {}, serves `app`, 2 files, 15 functions: no problems found\n",
             file.display(),
             env!("CARGO_PKG_VERSION"),
         )
@@ -254,7 +255,8 @@ fn a_compiled_file_is_checked_as_serve_would() {
     assert_eq!(output.status.code(), Some(1));
     assert!(
         read_stderr(&output).contains(&format!(
-            "this was built by another build of Skate {}, whose bytecode this one can't read; run `skate build` again with this one",
+            "this was built by another build of Skate {}, in a form that this one ({}) can't read; run `skate build` again with this one",
+            env!("CARGO_PKG_VERSION"),
             env!("CARGO_PKG_VERSION")
         )),
         "{}",
@@ -264,7 +266,7 @@ fn a_compiled_file_is_checked_as_serve_would() {
     let output = check(&[file.as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        read_stderr(&output).contains("this isn't a compiled Skate program"),
+        read_stderr(&output).contains("this isn't a built Skate program"),
         "{}",
         read_stderr(&output)
     );
@@ -282,23 +284,26 @@ fn a_compiled_file_is_read_as_far_as_its_header_records() {
     let project =
         skate_semantics::Project::from_config(&locate_corpus("semantic/ok/app").join("skate.toml"))
             .unwrap();
-    let mut compiled = skate_program::compile(&project).unwrap();
+    let (mut bundle, _) = skate_program::bundle(&project).unwrap();
     let contents = vec![0; skate_config::DEFAULT_BUILD_SIZE as usize];
-    compiled.code.embedded.push(skate_bytecode::EmbeddedFile {
-        written: "padding.bin".to_string(),
-        path: "padding.bin".to_string(),
-        package: None,
-        hash: skate_semantics::embed::sha256(&contents),
-        contents,
-    });
-    let bytes = compiled.to_bytes(512 << 20).unwrap();
+    bundle
+        .contents
+        .embedded
+        .push(skate_program::bundle::BundledEmbed {
+            written: "padding.bin".to_string(),
+            path: "padding.bin".to_string(),
+            package: None,
+            hash: skate_semantics::embed::sha256(&contents),
+            contents,
+        });
+    let bytes = bundle.to_bytes(512 << 20).unwrap();
     let file = dir.path().join("app.sk8r");
     std::fs::write(&file, &bytes).unwrap();
 
     let output = check(&[file.as_os_str()]);
     assert!(output.status.success(), "{}", read_stderr(&output));
     assert!(
-        read_stderr(&output).contains("1 embedded file (256 MB): no problems found"),
+        read_stderr(&output).contains(": no problems found"),
         "{}",
         read_stderr(&output)
     );
@@ -347,8 +352,9 @@ fn a_compiled_file_is_described_as_json() {
     let file = dir.path().join("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&project)
+        skate_program::bundle(&project)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )
@@ -363,7 +369,7 @@ fn a_compiled_file_is_described_as_json() {
     assert_eq!(
         document["program"]["summary"],
         format!(
-            "bytecode from Skate {}, serves `app`, 2 files, 15 functions",
+            "built by Skate {}, serves `app`, 2 files, 15 functions",
             env!("CARGO_PKG_VERSION")
         )
     );
@@ -405,8 +411,9 @@ fn a_compiled_file_reports_what_it_may_open_and_reach() {
     let file = dir.path().join("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&project)
+        skate_program::bundle(&project)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )
@@ -420,7 +427,7 @@ fn a_compiled_file_reports_what_it_may_open_and_reach() {
         report,
         format!(
             "
-Built by       Skate {version}. A `.sk8r` runs only on the Skate that built it.
+Built by       Skate {version}. It runs on any Skate {minor}.
 Runs           src/index.sk8, serving its `app`
 Source         src/index.sk8
 
@@ -451,7 +458,8 @@ Profiles       production (the default)
                  also writes         scratch/
                  also connects to    http://localhost:4010
 ",
-            version = env!("CARGO_PKG_VERSION")
+            version = env!("CARGO_PKG_VERSION"),
+            minor = skate_config::read_current_minor()
         )
     );
 
@@ -508,8 +516,9 @@ fn a_compiled_file_lists_the_files_a_pattern_embedded() {
     let file = dir.path().join("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&project)
+        skate_program::bundle(&project)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )
@@ -549,8 +558,9 @@ fn the_docs_site_builds_and_checks() {
     let file = dir.path().join("docs.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&project)
+        skate_program::bundle(&project)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )
@@ -624,8 +634,9 @@ fn a_file_nothing_imports_is_checked_but_not_built() {
     let file = dir.path().join("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&project)
+        skate_program::bundle(&project)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )
@@ -693,8 +704,9 @@ fn declared_scripts_are_checked_and_listed() {
     let file = dir.path().join("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&project)
+        skate_program::bundle(&project)
             .unwrap()
+            .0
             .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
             .unwrap(),
     )

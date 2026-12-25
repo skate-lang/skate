@@ -10,13 +10,13 @@
 use serde::Serialize;
 use skate_config::{Config, Destination, FileEntry, Profile, show_duration, show_size};
 
-use crate::compiled::{Compiled, VERSION};
+use crate::compiled::Compiled;
 
 /// The report on one built program.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Inspection {
-    /// The Skate that built it, the only one that runs it.
+    /// The Skate that built it.
     pub built_by: String,
     /// The file it starts from, and whether it serves an `app`.
     pub runs: Runs,
@@ -131,9 +131,10 @@ pub struct WebSocketsReport {
     pub ping: String,
 }
 
-/// The report on `compiled`, whose `skate.toml` is `config`, a file
-/// named `name` as `skate run` would be given it.
-pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
+/// The report on `compiled`, built by the Skate version `built_by`, whose
+/// `skate.toml` is `config`: a file named `name` as `skate run` would be
+/// given it.
+pub fn inspect(compiled: &Compiled, built_by: &str, config: &Config, name: &str) -> Inspection {
     let files = |profile: Option<&Profile>| Files {
         read: profile.map_or_else(Vec::new, |p| entries(&p.files.read)),
         write: profile.map_or_else(Vec::new, |p| entries(&p.files.write)),
@@ -148,7 +149,7 @@ pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
     let destinations = common(config, |p| texts(&p.destinations));
     let commands = common(config, |p| p.commands.texts());
     Inspection {
-        built_by: VERSION.to_string(),
+        built_by: built_by.to_string(),
         runs: Runs {
             entrypoint: compiled.entrypoint.as_ref().and_then(|module| {
                 compiled
@@ -303,8 +304,9 @@ impl Inspection {
         line(
             "Built by",
             &format!(
-                "Skate {}. A `.sk8r` runs only on the Skate that built it.",
-                self.built_by
+                "Skate {}. It runs on any Skate {}.",
+                self.built_by,
+                crate::bundle::minor(&self.built_by)
             ),
         );
         let runs = match (&self.runs.entrypoint, self.runs.serves_app) {
