@@ -162,7 +162,10 @@ these steps in order.
    temporary worktree and reports the result. If you run it from a
    branch, it reports that you aren't on `main` and level with
    `origin/main`. It should refuse nothing else, and its tests must
-   pass.
+   pass. It builds everything again, which takes about 25 GB in
+   `TMPDIR`. On Linux, `/tmp` may be in memory and too small, so write
+   `TMPDIR=/var/tmp make release DRY_RUN=1`. Don't use a folder inside a
+   Skate project: some tests need a file that is in no project.
 
 ### Release
 
