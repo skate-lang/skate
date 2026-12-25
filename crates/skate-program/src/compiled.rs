@@ -1,6 +1,6 @@
 //! A compiled program: the bytecode, and what's needed to run it. It's
 //! only ever in memory. What `skate build` writes is the source it's
-//! compiled from ([`crate::bundle`]).
+//! compiled from ([`mod@crate::bundle`]).
 
 use serde::{Deserialize, Serialize};
 use skate_bytecode::Code;

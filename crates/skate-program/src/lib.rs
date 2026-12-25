@@ -362,7 +362,7 @@ fn compile_with(
 
 /// Compiles a project from an analysis already made of it, as
 /// [`load_with`] compiles it, verified and with its settings as
-/// [`compile`] keeps them: for a caller that has checked the program
+/// [`compile_to_run`] keeps them: for a caller that has checked the program
 /// for its own reasons and shouldn't check it twice. `whole` is what
 /// [`Program::load`] read and `analysis` what checking it found. If
 /// `whole` has a file that the build doesn't reach, the build compiles a
