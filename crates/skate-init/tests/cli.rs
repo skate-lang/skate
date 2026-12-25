@@ -157,9 +157,9 @@ fn refuses_another_projects_source_folder() {
     assert_eq!(
         stderr(&output),
         "error[E0777]: `tools` is the source folder of the project in this directory
-  │
-  ├ note: A project's source folder holds that project's `.sk8` files, so it can't be another project's folder too: both would claim every file in it.
-  ╰ help: start the new project in a folder inside it, `skate init tools/app`, or beside it, `skate init tools-2`
+ │
+ ├ note: A project's source folder holds that project's `.sk8` files, so it can't be another project's folder too: both would claim every file in it.
+ ╰ help: start the new project in a folder inside it, `skate init tools/app`, or beside it, `skate init tools-2`
 
 For more detail on why, run `skate explain E0777`.
 "

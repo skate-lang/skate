@@ -186,14 +186,14 @@ mod tests {
         assert_eq!(
             rendered,
             "error[E0735]: the server needs 1900 open files, and this process may open only 1899
-  │
-  ├ note: Each connection is an open file: 300 for `server.connections.maximum`, 1024 for `websockets.maximum`, 512 for `eventStreams.maximum`, 32 for what the 8 workers open themselves (4 each), and 32 for the server's own. The server already raised its own limit as far as the system allows, which is 1899.
-  ├ help: raise the limit where the server is started: `ulimit -n 1900` in the shell or script that runs `skate serve`, or `LimitNOFILE=1900` in the `[Service]` section of its systemd unit
-  ╰ help: or hold fewer connections at once: there's room for 1535 WebSockets and event streams in all
-              [profiles.production.websockets]
-              maximum = 1023
-              [profiles.production.eventStreams]
-              maximum = 512
+ │
+ ├ note: Each connection is an open file: 300 for `server.connections.maximum`, 1024 for `websockets.maximum`, 512 for `eventStreams.maximum`, 32 for what the 8 workers open themselves (4 each), and 32 for the server's own. The server already raised its own limit as far as the system allows, which is 1899.
+ ├ help: raise the limit where the server is started: `ulimit -n 1900` in the shell or script that runs `skate serve`, or `LimitNOFILE=1900` in the `[Service]` section of its systemd unit
+ ╰ help: or hold fewer connections at once: there's room for 1535 WebSockets and event streams in all
+             [profiles.production.websockets]
+             maximum = 1023
+             [profiles.production.eventStreams]
+             maximum = 512
 
 "
         );

@@ -430,7 +430,7 @@ fn two_headings_cannot_share_an_id() {
    │
  7 │ //! # Draw a badge {#draw-a-badge}
    │     ────────────────────────────── the first
-   ‡
+   ┆
 14 │ //! ## In colour {#draw-a-badge}
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ a second heading with this id
    │
@@ -449,7 +449,7 @@ fn a_heading_cannot_have_an_items_id() {
    │
 14 │ //! ## In colour {#Badge}
    │     ━━━━━━━━━━━━━━━━━━━━━ a second heading with this id
-   ‡
+   ┆
 29 │ export type Badge = {
    │             ───── this item's heading has it
    │

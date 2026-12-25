@@ -916,12 +916,12 @@ fn the_daemon_files_are_asked_for_with_the_lines_to_add() {
     assert!(
         stderr.starts_with(&format!(
             "error[E0722]: `skate serve -d` needs a pid file and a log file, and profile `production` names neither
-  │
-  ├ note: A server in the background has no terminal: it writes its log to `logFile`, and its process id to `pidFile`, where `skate serve stop` and `skate serve status` find it.
-  ╰ help: add them to skate.toml (these relative paths start at the working directory, {}):
-              [profiles.production.daemon]
-              pidFile = '{name}.pid'
-              logFile = '{name}.log'
+ │
+ ├ note: A server in the background has no terminal: it writes its log to `logFile`, and its process id to `pidFile`, where `skate serve stop` and `skate serve status` find it.
+ ╰ help: add them to skate.toml (these relative paths start at the working directory, {}):
+             [profiles.production.daemon]
+             pidFile = '{name}.pid'
+             logFile = '{name}.log'
 ",
             project.path().display()
         )),
@@ -957,7 +957,7 @@ fn the_daemon_files_are_asked_for_with_the_lines_to_add() {
     );
     assert!(
         stderr.contains(&format!(
-            "help: add it under `[profiles.production.daemon]`, beside `pidFile` (these relative paths start at the working directory, {}):\n              logFile = '",
+            "help: add it under `[profiles.production.daemon]`, beside `pidFile` (these relative paths start at the working directory, {}):\n             logFile = '",
             project.path().display()
         )),
         "{stderr}"

@@ -2350,14 +2350,14 @@ fn refuses_to_start_with_too_few_open_files_and_starts_with_exactly_enough() {
     assert_eq!(
         diagnostic,
         "error[E0735]: the server needs 208 open files, and this process may open only 207
-  │
-  ├ note: Each connection is an open file: 18 for `server.connections.maximum`, 100 for `websockets.maximum`, 50 for `eventStreams.maximum`, 8 for what the 2 workers open themselves (4 each), and 32 for the server's own. The server already raised its own limit as far as the system allows, which is 207.
-  ├ help: raise the limit where the server is started: `ulimit -n 208` in the shell or script that runs `skate serve`, or `LimitNOFILE=208` in the `[Service]` section of its systemd unit
-  ╰ help: or hold fewer connections at once: there's room for 149 WebSockets and event streams in all
-              [profiles.production.websockets]
-              maximum = 99
-              [profiles.production.eventStreams]
-              maximum = 50"
+ │
+ ├ note: Each connection is an open file: 18 for `server.connections.maximum`, 100 for `websockets.maximum`, 50 for `eventStreams.maximum`, 8 for what the 2 workers open themselves (4 each), and 32 for the server's own. The server already raised its own limit as far as the system allows, which is 207.
+ ├ help: raise the limit where the server is started: `ulimit -n 208` in the shell or script that runs `skate serve`, or `LimitNOFILE=208` in the `[Service]` section of its systemd unit
+ ╰ help: or hold fewer connections at once: there's room for 149 WebSockets and event streams in all
+             [profiles.production.websockets]
+             maximum = 99
+             [profiles.production.eventStreams]
+             maximum = 50"
     );
     assert!(
         rest.contains("not starting: the process may open too few files for the connections the profile allows"),
@@ -2720,7 +2720,7 @@ fn a_profile_without_hosts_is_refused() {
         "{stderr}"
     );
     assert!(
-        stderr.contains("[http]\n              hosts = ['example.com', 'www.example.com']"),
+        stderr.contains("[http]\n             hosts = ['example.com', 'www.example.com']"),
         "{stderr}"
     );
     let stderr = refused_with(
