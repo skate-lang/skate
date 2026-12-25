@@ -7,7 +7,7 @@ so a project runs only on the minor version its `skate.toml` names
 you're running, and then reports the code that you must change. This
 file says what the command can't do for you.
 
-## 0.5 (unreleased)
+## 0.5 (2026-12-25)
 
 - **Skate's messages have simpler wording**: errors, warnings, help, and
   the server's log. The error codes and the JSON format are unchanged. If
