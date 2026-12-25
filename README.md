@@ -25,14 +25,14 @@ cd guestbook
 skate serve --profile development    # http://127.0.0.1:8080
 ```
 
-The documentation starts at [`docs/0.5/index.md`](docs/0.5/index.md):
+The documentation starts at [`docs/0.6/index.md`](docs/0.6/index.md):
 
-- The chapters of [`docs/0.5/language/`](docs/0.5/language/syntax.md)
+- The chapters of [`docs/0.6/language/`](docs/0.6/language/syntax.md)
   describe the language as it's currently designed.
-- [`docs/0.5/about/planned-features.md`](docs/0.5/about/planned-features.md)
+- [`docs/0.6/about/planned-features.md`](docs/0.6/about/planned-features.md)
   lists what's planned or being considered.
 - If you know JavaScript or TypeScript,
-  [`docs/0.5/learn/skate-for-javascript.md`](docs/0.5/learn/skate-for-javascript.md)
+  [`docs/0.6/learn/skate-for-javascript.md`](docs/0.6/learn/skate-for-javascript.md)
   lists where Skate is close but spelt differently.
 
 `make site` serves the documentation site at http://127.0.0.1:8901.
@@ -114,7 +114,7 @@ make uninstall PREFIX=~/.local   # removes them again
 ## Editors
 
 Skate has extensions for Zed and VS Code.
-[`docs/0.5/tools/editors.md`](docs/0.5/tools/editors.md) explains how to
+[`docs/0.6/tools/editors.md`](docs/0.6/tools/editors.md) explains how to
 install them and keep them up to date. `editors/` holds the tree-sitter
 grammar, the extensions' sources, and a Prism grammar for web pages that
 show Skate code ([`editors/prism`](editors/prism)).

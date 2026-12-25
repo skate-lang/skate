@@ -1,0 +1,11 @@
+# skate test
+
+**`skate test [path/to/skate.toml]`** runs the project's tests. Write the project as a path, as [`skate serve`](serve.md) takes it: `./guestbook`. A bare `guestbook` is refused, and the error gives that fix. A `.sk8r` holds no tests, and is refused.
+
+**The program loads first.** Skate computes its top-level constants, and those of each declared script, with the program's permissions. (A script's own permissions apply from its `main` on, so its top level needs none: [*A script's permissions*](permissions.md#scripts).) If a check refuses the program, `skate test` stops before any test runs, and shows the error as `skate check` does, with the lines it's about. Examples are a route table's conflicts (E0692), and a library's own check ([`refuse`](../std/diagnostics.md#refuse)). To test such a check, a library calls its finder and compares what it found ([Write a library's startup check](../guides/write-a-startup-check.md#test-it)).
+
+**Each test runs with a new temporary folder as its working directory.** The system's own call gives the folder a unique name, so tests that run side by side never share one. A relative path that the test opens, and every relative `[files]` entry, starts there, and not at the profile's `workingDirectory`. A test therefore makes the files it needs (`FileWriter.open('a.txt', 'create')`, a SQLite file), and nothing leaks between tests or into the project: if two tests write `a.txt`, each sees only its own.
+
+**The folder has the layout that a deployment has.** Every folder that `[files]` lists (ending in `/`, such as `uploads/`, and nested ones too) is there, empty, and nothing else is. Skate makes the folder when the test first resolves a path, and removes it when the test ends. If the test failed, Skate keeps the folder as the test left it, and the report shows where it is (`its files: /tmp/skate-test-…`, and `folder` in `--format json`).
+
+**Skate checks every call that a test makes, as it runs.** It tests the arguments and the result (up to their first 64 values inside) against the function's signature in the bytecode. Only a bug in Skate can make a value of another type. If that happens, the test stops with a message that ends `(a compiler bug)`, and doesn't pass. `skate serve` and `skate run` leave the check off, because it adds a cost to every call.

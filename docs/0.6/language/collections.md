@@ -1,0 +1,31 @@
+# Collections and lookup
+
+- The collection types are arrays `$Item[]`, `Map<$Key, $Value>`, `Set<$Item>`, and lazy `Iterator<$Item>`.
+  - **There is no tuple type:** positions are never typed separately. To return two things, return a record (`(): { profile: Profile, orders: Order[] }`).
+  - **Map entries:** a map's entries iterate as a `{ key, value }` record (`for (constant { key, value } in prices)`), destructured with the record form.
+  - **Array positions:** `enumerate()` gives an array's items with their positions, as `{ index, item }` records counted from 0: `for (constant { index, item as line } in lines.enumerate())`. A line number is `index + 1`. A `mutable` counter kept beside the loop for the same job is a warning (L0025).
+  - **Maps and sets keep insertion order, and that is a guarantee, not an implementation detail.** Code may rely on it. Two things follow. `Map(record)` is ordered by field *name*, because a record value has no written order to keep (if you build a map with `set`, it keeps the order you gave). And `remove` is **linear**, because keeping the order means closing the gap.
+  - Maps and sets both work with `for` and as lazy iterators. `map`, `filter`, `reduce((total, item) => …, initial)`, and the rest are eager on arrays. On iterators they will be lazy **(later)**: an `Iterator` has only `toArray` today.
+  - Arrays grow with `push` and `insert`, and shrink with `pop`, `shift`, and `remove(index)` (`pop` and `shift` give `null` when the array is empty). `slice(start, end)` copies a range.
+  - **Searching an array:** `find` and `findIndex` take a test; `has`, `indexOf`, and `lastIndexOf` take a value. `has` is the same word on `Map`s and `Set`s. `indexOf` gives `null` when the value is absent, never `-1`.
+  - **Searching a string:** strings have `contains`, `indexOf`, and `lastIndexOf`, which count in characters, and `slice(start, end)`, which counts the same way ([*Primitives and numbers*](primitive-types.md)).
+  - To test for an empty collection, write `length == 0`: there's no `isEmpty`.
+- **`x[k]` is lenient:** it returns `$Value | null`. **`x.lookup(k)` is precise:** it returns a `Result`. That is `Result<$Value, IndexOutOfRange>` for an array, `Result<$Value, MissingKey>` for a map, and what its `@get` declares for your own type. `x[k] = v` needs `x` to be `mutable`. Writing past an array's end panics, as does `x[k] += v` when there's no entry to update.
+- Records use `.field`, or `['field']` with a literal key. Maps use `[key]` and `.lookup(key)`. A `Json` value uses `['key']` and `[0]`, which give `Json | null`.
+- **Null-safe access** uses `?.` and `?.[`: `data['user']?.['address']?.['city'] ?? 'n/a'`. `value?.f(…)` calls a `self` function only when `value` isn't `null`. When `value` is `null`, it gives `null` and doesn't evaluate the arguments.
+- **You build a map by conversion**, not with a literal of its own: `Map({ apple: 1.20, pear: 0.80 })` turns a record whose fields share a type into a `Map<string, decimal>`.
+  - A record's fields have names, so this gives text keys. A map keyed by anything else starts empty, as **`Map()`**, and you fill it with `set`. `Map()` takes its type from where it goes, as `[]` does.
+  - **`Set()`** is the same for a set, though `Set([])` also works, because an empty array is a `never[]`.
+  - Braces always mean a record; `Map(…)` converts it. Skate arrays have no keys.
+- **You build a set the same way**, from an array or any other iterable: `Set([1, 2, 3])`. It drops duplicates.
+- **`Map` keys and `Set` items must be comparable with `==`:** nothing inside them is a function or an iterator. The same goes for the operands of `==` and `!=` themselves.
+  - `==` compares values however deep they nest (a linked list 100,000 nodes long), with one limit. To compare two maps or sets, Skate looks each key up in the other, which compares keys. A key that holds a map or set of its own nests one lookup inside another.
+  - At most 128 lookups may nest; the 129th is a panic. Key such a map by something flat, such as an id.
+- **The built-in types' functions need no import:** `name.trim()`, `line.split(',')`, `items.map(…)`, `items.push(item)`, `counts.set(key, 1)`, `tags.union(other)`, `price.toFixed(2)` (on a `decimal` or a `float`).
+  - They're ordinary `self` functions declared in the standard library's file for each type (`@skate.string`, `@skate.bytes`, `@skate.array`, `@skate.map`, `@skate.set`, `@skate.number`, `@skate.iterator`). You never import these files.
+  - A function that changes its value (`push`, `set`, `add`) needs a `mutable` binding.
+  - To read text as a number, call `parse` on the number's type, as `Timestamp.parse` reads a time. `integer.parse('42')` and `decimal.parse('12.50')` return a `Result` that fails with `InvalidNumber`.
+- **Sorting:** `items.sort()` gives the items in order as a new array. The sort is stable: items that compare equal keep their order.
+  - It leaves `items` as it was, so to sort a binding, write `items = items.sort()`. If you call it as a statement and drop what it gives, that is a warning (L0003).
+  - Numbers and strings sort on their own. Anything else takes a comparison that returns an **`Ordering`** (the built-in name for `'less' | 'equal' | 'greater'`, what `@compare` returns too): `products.sort((a, b) => a.price.compare(b.price))`. For the reverse order, swap `a` and `b`.
+  - `compare` is an ordinary function on numbers and strings (strings compare by code point).
