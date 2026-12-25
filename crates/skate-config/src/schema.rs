@@ -702,7 +702,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
     Section {
         name: WEBSOCKETS,
         doc: "WebSocket connections. The server holds them open on its own threads\nbetween messages, with no worker waiting on them. Read once, as the\nserver starts. At most they take `maximum` × (about 6KB + `state` +\n`buffer`). With these defaults, that's 278MB if every client were\nstalled at both limits, and about 6MB when they're idle.",
-        details: "[*Profiles and profile parameters*](../profiles.md) says how the server speaks the protocol, and how it checks open files as it starts. To accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).",
+        details: "**The server speaks the protocol itself.** It answers pings. It closes with 1002 for a frame that the protocol forbids, and with 1007 for text that isn't UTF-8. It offers no compression (`permessage-deflate`). On shutdown, it sends every connection 1001, and waits for the clients' replies within `shutdownTimeout`.\n\n**Each connection is an open file.** As the server starts, it checks that the process may open enough files for `maximum`, the connections that `server.connections.maximum` allows, the event streams, and the workers' own files. It raises its own limit as far as the system allows, and logs this. If that's still too few, the server refuses to start (E0735). The error names both numbers and the `ulimit -n` or systemd `LimitNOFILE=` line that fixes it. The startup log gives the most memory that the connections could take: `websockets: up to 1024, at most 278MB (6MB when idle)`.\n\nTo accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).",
         settings: &[
             Setting {
                 name: "maximum",
@@ -725,7 +725,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'16KB'"),
                 development: None,
-                doc: "The largest state a connection's handler may keep between messages,\nonce handlers are written in Skate. Over it, the server closes the\nconnection with 1011 (internal error).",
+                doc: "The largest state a connection's handler may keep between messages.\nOver it, the server closes the connection with 1011 (internal error).",
                 details: "",
             },
             Setting {

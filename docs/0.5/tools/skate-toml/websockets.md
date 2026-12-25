@@ -4,7 +4,11 @@ WebSocket connections. The server holds them open on its own threads between mes
 
 Each profile has its own, `[profiles.<name>.websockets]`: `[profiles.production.websockets]` for the built-in `production` profile ([*Profiles*](../skate-toml.md#profiles)). Written at the top of the file, `[websockets]` is refused (E0704), since it would belong to no profile in particular.
 
-[*Profiles and profile parameters*](../profiles.md) says how the server speaks the protocol, and how it checks open files as it starts. To accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).
+**The server speaks the protocol itself.** It answers pings. It closes with 1002 for a frame that the protocol forbids, and with 1007 for text that isn't UTF-8. It offers no compression (`permessage-deflate`). On shutdown, it sends every connection 1001, and waits for the clients' replies within `shutdownTimeout`.
+
+**Each connection is an open file.** As the server starts, it checks that the process may open enough files for `maximum`, the connections that `server.connections.maximum` allows, the event streams, and the workers' own files. It raises its own limit as far as the system allows, and logs this. If that's still too few, the server refuses to start (E0735). The error names both numbers and the `ulimit -n` or systemd `LimitNOFILE=` line that fixes it. The startup log gives the most memory that the connections could take: `websockets: up to 1024, at most 278MB (6MB when idle)`.
+
+To accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).
 
 **On this page:** [`maximum`](#maximum) · [`message`](#message) · [`state`](#state) · [`buffer`](#buffer) · [`ping`](#ping)
 
@@ -36,7 +40,7 @@ message = '64KB'
 
 ## state {#state}
 
-The largest state a connection's handler may keep between messages, once handlers are written in Skate. Over it, the server closes the connection with 1011 (internal error).
+The largest state a connection's handler may keep between messages. Over it, the server closes the connection with 1011 (internal error).
 
 - **Value:** Text: a whole number with its unit, `B`, `KB`, `MB`, or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`.
 - **Default:** `'16KB'`
